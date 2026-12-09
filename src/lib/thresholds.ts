@@ -29,6 +29,27 @@ export function isTargetMet(
   return value >= habit.target;
 }
 
+// Colour state for a value, used by counters and timers.
+//  - Build: 'met' once the standard is reached, 'target' once the stretch goal is reached.
+//  - Break: 'target' (green) while within the stricter ceiling — the target, or the limit
+//    itself when there is no target — 'met' while still within the limit, and 'over' once
+//    the limit is exceeded.
+export type ThresholdTone = 'none' | 'met' | 'target' | 'over';
+
+export function thresholdTone(
+  habit: Pick<Habit, 'type' | 'metadata' | 'standard' | 'target'>,
+  value: number,
+): ThresholdTone {
+  if (isBreakInverted(habit)) {
+    if (!isStandardMet(habit, value)) return 'over';
+    if (habit.target == null) return 'target';
+    return isTargetMet(habit, value) ? 'target' : 'met';
+  }
+  if (isTargetMet(habit, value)) return 'target';
+  if (isStandardMet(habit, value)) return 'met';
+  return 'none';
+}
+
 // For break habits, progress is how far below the standard you stayed (value 0 = full),
 // so a lower value reads as more progress rather than less.
 export function progressPercentage(

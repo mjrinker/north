@@ -3,6 +3,8 @@
 		value,
 		rev,
 		target = null as number | null,
+		invert = false,
+		tone = 'none',
 		dragRev,
 		uid,
 		onchange,
@@ -11,6 +13,10 @@
 		value: number;
 		rev: number;
 		target?: number | null;
+		/** Break habit: the ring fills toward the limit and stays green until it is exceeded. */
+		invert?: boolean;
+		/** Colour state for an inverted ring (see thresholdTone). */
+		tone?: 'none' | 'met' | 'target' | 'over';
 		dragRev?: number;
 		uid: string;
 		onchange: (v: number) => void;
@@ -27,7 +33,7 @@
 	let targetProgress = $derived(
 		target != null && target > rev ? Math.max(0, Math.min(1, (value - rev) / (target - rev))) : 0
 	);
-	let targetMet = $derived(target != null && value >= target);
+	let targetMet = $derived(!invert && target != null && value >= target);
 
 	const R = 17;
 	const CIRC = 2 * Math.PI * R;
@@ -85,7 +91,8 @@
 
 <div
 	class="ring-layer"
-	class:target-met={targetMet}
+	class:target-met={targetMet || (invert && tone === 'target')}
+	class:over={invert && tone === 'over'}
 	bind:this={ringEl}
 	role="slider"
 	tabindex="0"
@@ -100,7 +107,20 @@
 >
 	<svg viewBox="0 0 36 36" class="ring" aria-hidden="true">
 		<circle class="ring-track" cx="18" cy="18" r={R} />
-		{#if standardReached}
+		{#if invert}
+			<circle
+				class="ring-prog"
+				class:green={tone === 'met'}
+				class:gold={tone === 'target'}
+				class:red={tone === 'over'}
+				cx="18"
+				cy="18"
+				r={R}
+				stroke-dasharray={CIRC}
+				stroke-dashoffset={CIRC * (1 - standardProgress)}
+				transform="rotate(-90 18 18)"
+			/>
+		{:else if standardReached}
 			{#if target != null && target > rev}
 				<circle
 					class="ring-prog green"
@@ -192,6 +212,9 @@
 	.ring-prog.gold {
 		stroke: var(--success);
 	}
+	.ring-prog.red {
+		stroke: var(--danger);
+	}
 	.ring-knob {
 		fill: #fff;
 		stroke: var(--habit, var(--accent));
@@ -200,5 +223,8 @@
 	}
 	.ring-layer.target-met .ring-knob {
 		stroke: var(--success);
+	}
+	.ring-layer.over .ring-knob {
+		stroke: var(--danger);
 	}
 </style>

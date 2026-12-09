@@ -9,7 +9,7 @@
   import Icon from '@iconify/svelte';
   import { pluralizeUnit } from '../lib/units';
   import { formatHms } from '../lib/duration';
-  import { isStandardMet } from '../lib/thresholds';
+  import { isStandardMet, thresholdTone } from '../lib/thresholds';
   import { fireHabitStart } from '../services/webhooks';
   import ProgressRing from './ProgressRing.svelte';
   import { habitColorVars } from '../lib/color';
@@ -23,7 +23,6 @@
     entryValue = e?.value ?? 0;
   });
 
-  let standardMet = $derived(isStandardMet(habit, entryValue));
   let isBreak = $derived(habit.metadata?.category === 'break');
   let unitLabel = $derived(habit.unit ? pluralizeUnit(habit.unit, Math.round(entryValue)) : '');
 
@@ -136,6 +135,10 @@
   let allTimerStates = $state<AllTimers>({});
   let unsubTimer = timerStates.subscribe(v => allTimerStates = v);
   let timer = $derived(allTimerStates[habit.id] ?? defaultTimer);
+  // Follows the running timer so colours change the moment a threshold is crossed.
+  let liveValue = $derived(habit.type === 'duration' && timer.running ? timer.elapsed : entryValue);
+  let standardMet = $derived(isStandardMet(habit, liveValue));
+  let tone = $derived(thresholdTone(habit, liveValue));
   let timerInterval: ReturnType<typeof setInterval> | null = null;
 
   function tick() {
@@ -228,7 +231,9 @@
   {:else}
     <div
       class="dial"
-      class:met={standardMet}
+      class:met={isBreak ? tone === 'met' : standardMet}
+      class:good={isBreak && tone === 'target'}
+      class:over={isBreak && tone === 'over'}
       oncontextmenu={(e) => e.preventDefault()}
     >
       <ProgressRing
@@ -236,6 +241,8 @@
         rev={ringRev}
         dragRev={habit.type === 'quantity' ? Math.max(ringRev, 15) : ringRev}
         target={targetSec}
+        invert={isBreak}
+        {tone}
         uid={habit.id}
         onchange={handleRingChange}
         ondragstart={habit.type === 'duration' ? pauseIfRunning : undefined}
@@ -334,8 +341,12 @@
   {/if}
 
   <div class="status">
-    <span class="status-dot" class:met={standardMet}></span>
-    <span>{standardMet ? 'Minimum reached' : 'Below minimum'} · minimum {habit.type === 'duration' ? formatHms(habit.standard) : habit.standard + (habit.unit ? ' ' + pluralizeUnit(habit.unit, habit.standard) : '')}</span>
+    <span class="status-dot" class:met={standardMet} class:over={isBreak && !standardMet}></span>
+    {#if isBreak && habit.type !== 'binary'}
+      <span>{standardMet ? 'Within limit' : 'Over limit'} · limit {habit.type === 'duration' ? formatHms(habit.standard) : habit.standard + (habit.unit ? ' ' + pluralizeUnit(habit.unit, habit.standard) : '')}</span>
+    {:else}
+      <span>{standardMet ? 'Minimum reached' : 'Below minimum'} · minimum {habit.type === 'duration' ? formatHms(habit.standard) : habit.standard + (habit.unit ? ' ' + pluralizeUnit(habit.unit, habit.standard) : '')}</span>
+    {/if}
   </div>
 </div>
 
@@ -367,6 +378,14 @@
 
   .dial.met {
     color: var(--habit-ink);
+  }
+
+  .dial.good {
+    color: var(--success);
+  }
+
+  .dial.over {
+    color: var(--danger);
   }
 
   .dial-num {
@@ -599,6 +618,7 @@
   }
 
   .status-dot.met { background: var(--success); }
+  .status-dot.over { background: var(--danger); }
 
   .edit-toggle {
     height: 30px;

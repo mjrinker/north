@@ -4,7 +4,7 @@
   import { getEntry } from '../services/storage';
   import { habitsStore } from '../stores/habits';
   import { getLocalDateString } from '../lib/dates';
-  import { isStandardMet as metStandard, isTargetMet as metTarget, progressPercentage } from '../lib/thresholds';
+  import { isStandardMet as metStandard, isTargetMet as metTarget, progressPercentage, thresholdTone } from '../lib/thresholds';
   import { formatDurationLabel } from '../lib/duration';
   import { habitColorVars } from '../lib/color';
   import { timerStates, setTimerState, clearTimerState, defaultTimer, type TimerState, type AllTimers } from '../lib/timerStore';
@@ -132,6 +132,16 @@
     return Math.min(1, progressPercentage(habit, liveValue));
   });
   let slipped = $derived(isBreakHabit && todayEntry != null && !metStandard(habit, todayEntry.value));
+  // Counter/timer colour. Break habits follow the live timer and read green until the
+  // limit is exceeded; nothing is coloured until something is logged or the timer runs.
+  let breakTone = $derived(
+    isBreakHabit && habit.type !== 'binary' && (todayEntry != null || (habit.type === 'duration' && timerState.running))
+      ? thresholdTone(habit, liveValue)
+      : 'none'
+  );
+  let valueMet = $derived(isBreakHabit ? breakTone === 'met' : isStandardMet);
+  let valueTarget = $derived(isBreakHabit ? breakTone === 'target' : isTargetMet);
+  let valueOver = $derived(breakTone === 'over');
   const RING_C = 2 * Math.PI * 17;
 
   let progressText = $derived.by(() => {
@@ -400,9 +410,9 @@
           value={todayEntry?.value ?? 0}
           min="0"
           class="stepper-value tabular"
-          class:met={isStandardMet && !isBreakHabit}
-          class:target={isTargetMet}
-          class:over={slipped}
+          class:met={valueMet}
+          class:target={valueTarget}
+          class:over={valueOver}
           aria-label="{habit.title} count"
           onfocus={(e) => {
             const target = e.currentTarget as HTMLInputElement;
@@ -420,7 +430,7 @@
       </div>
     {:else if habit.type === 'duration'}
       <div class="timer">
-        <div class="dur-input-wrap tabular" class:running={timerState.running} class:met={isStandardMet && !isBreakHabit} class:target={isTargetMet} class:over={slipped}>
+        <div class="dur-input-wrap tabular" class:running={timerState.running} class:met={valueMet} class:target={valueTarget} class:over={valueOver}>
           {#if (timerState.running ? timerHrs : durHours) > 0}
             <input type="text" inputmode="numeric" value={timerState.running ? timerHrs : durHours} class="dur-input" disabled={timerState.running} aria-label="Hours"
               onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
