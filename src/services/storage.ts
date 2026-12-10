@@ -79,16 +79,42 @@ async function idbClear(storeName: string): Promise<void> {
 // Atomic replace: clear + bulk put inside a single readwrite transaction. If
 // anything fails the whole transaction rolls back, so the cache is never left
 // empty or partially written.
-async function idbReplaceAll<T>(storeName: string, values: T[]): Promise<void> {
-  if (!isBrowser) return;
-  await withDB(async db => {
+//
+// `preserve` protects local writes made while the replacement was being built
+// (e.g. a value logged during a server refresh): inside the same transaction,
+// any current record stamped after `since` wins over the incoming value with
+// the same key. Returns what was actually written.
+interface PreserveOpts<T> {
+  since: Date;
+  keyOf: (value: T) => string;
+  stampOf: (value: T) => Date | string | undefined;
+}
+
+async function idbReplaceAll<T>(storeName: string, values: T[], preserve?: PreserveOpts<T>): Promise<T[]> {
+  if (!isBrowser) return values;
+  return withDB(async db => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
+    let finalValues = values;
+    if (preserve) {
+      const sinceMs = preserve.since.getTime();
+      const current = (await store.getAll()) as T[];
+      const fresh = new Map<string, T>();
+      for (const c of current) {
+        const ts = preserve.stampOf(c);
+        if (ts && new Date(ts).getTime() > sinceMs) fresh.set(preserve.keyOf(c), c);
+      }
+      if (fresh.size) {
+        finalValues = values.filter(v => !fresh.has(preserve.keyOf(v)));
+        finalValues.push(...fresh.values());
+      }
+    }
     await store.clear();
-    for (const value of values) {
+    for (const value of finalValues) {
       await store.put(value);
     }
     await tx.done;
+    return finalValues;
   });
 }
 
@@ -101,8 +127,10 @@ export async function clearAllHabits(): Promise<void> {
   await idbClear('habits');
 }
 
-export async function replaceAllHabits(habits: Habit[]): Promise<void> {
-  await idbReplaceAll('habits', habits);
+export async function replaceAllHabits(habits: Habit[], keepLocalWritesSince?: Date): Promise<Habit[]> {
+  return idbReplaceAll('habits', habits, keepLocalWritesSince && {
+    since: keepLocalWritesSince, keyOf: h => h.id, stampOf: h => h.updatedAt,
+  });
 }
 
 export async function getHabit(id: string): Promise<Habit | undefined> {
@@ -130,8 +158,10 @@ export async function clearAllEntries(): Promise<void> {
   await idbClear('entries');
 }
 
-export async function replaceAllEntries(entries: HabitEntry[]): Promise<void> {
-  await idbReplaceAll('entries', entries);
+export async function replaceAllEntries(entries: HabitEntry[], keepLocalWritesSince?: Date): Promise<HabitEntry[]> {
+  return idbReplaceAll('entries', entries, keepLocalWritesSince && {
+    since: keepLocalWritesSince, keyOf: e => `${e.habitId}|${e.date}`, stampOf: e => e.updatedAt,
+  });
 }
 
 export async function getEntry(habitId: string, date: string): Promise<HabitEntry | undefined> {
@@ -209,8 +239,10 @@ export async function clearAllNotes(): Promise<void> {
   await idbClear('notes');
 }
 
-export async function replaceAllNotes(notes: HabitNote[]): Promise<void> {
-  await idbReplaceAll('notes', notes);
+export async function replaceAllNotes(notes: HabitNote[], keepLocalWritesSince?: Date): Promise<HabitNote[]> {
+  return idbReplaceAll('notes', notes, keepLocalWritesSince && {
+    since: keepLocalWritesSince, keyOf: n => n.id, stampOf: n => n.createdAt,
+  });
 }
 
 export async function getNotesByHabitDate(habitId: string, date: string): Promise<HabitNote[]> {

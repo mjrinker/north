@@ -26,12 +26,16 @@ async function doRefresh(): Promise<boolean> {
   setSyncing(true);
   try {
     const { apiSyncProvider } = await import('./sync.providers/api');
-    const { flushOutbox } = await import('./sync');
-    // Push any offline-queued writes before replacing the cache with the
-    // server snapshot, so those changes survive the eviction.
+    const { flushOutbox, waitForPendingPushes } = await import('./sync');
+    // Push any offline-queued writes, and let pushes already on the wire land,
+    // before taking the server snapshot, so those changes are part of it.
+    await waitForPendingPushes();
     await flushOutbox();
     const result = await apiSyncProvider.replaceAll();
-    if (result.status === 'success') setLastSyncedAt(new Date().toISOString());
+    // The watermark is when the snapshot was taken, not when the refresh ended:
+    // anything changed locally after that point isn't on the server yet and
+    // must not be mistaken for a record deleted elsewhere.
+    if (result.status === 'success') setLastSyncedAt(result.lastSynced.toISOString());
     return result.status === 'success';
   } catch (e) {
     console.error('refreshFromServer error:', e);

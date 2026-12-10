@@ -397,9 +397,6 @@ class ApiSyncProvider implements SyncProvider {
     const start = new Date();
     if (!getToken()) return { lastSynced: start, status: 'error', conflicts: [] };
     try {
-      const { setSyncEnabled } = await import('../sync');
-      setSyncEnabled(false);
-
       const {
         getAllHabits, getAllEntries, getAllIdentities, getAllNotes,
         saveHabit, saveEntry, saveIdentity, saveNote,
@@ -504,11 +501,8 @@ class ApiSyncProvider implements SyncProvider {
         });
       }
 
-      setSyncEnabled(true);
       return { lastSynced: start, status: 'success', conflicts: [] };
     } catch (e) {
-      const { setSyncEnabled } = await import('../sync');
-      setSyncEnabled(true);
       console.error('api downloadAll error:', e);
       return { lastSynced: start, status: 'error', conflicts: [] };
     }
@@ -526,9 +520,6 @@ class ApiSyncProvider implements SyncProvider {
     const start = new Date();
     if (!getToken()) return { lastSynced: start, status: 'error', conflicts: [] };
     try {
-      const { setSyncEnabled } = await import('../sync');
-      setSyncEnabled(false);
-
       const {
         getAllHabits, getAllEntries, getAllIdentities, getAllNotes,
         replaceAllHabits, replaceAllEntries, replaceAllIdentities, replaceAllNotes,
@@ -643,15 +634,18 @@ class ApiSyncProvider implements SyncProvider {
 
       // Rewrite the cache first (atomically per collection), then publish to
       // the stores so subscribers read a fully consistent IndexedDB.
-      await replaceAllHabits(keptHabits);
-      await replaceAllEntries(keptEntries);
+      // Anything logged on this device after `start` happened while this
+      // refresh was in flight and isn't reflected in the snapshot above, so the
+      // rewrite keeps the local copy (it's still being pushed up separately).
+      const finalHabits = await replaceAllHabits(keptHabits, start);
+      const finalEntries = await replaceAllEntries(keptEntries, start);
       await replaceAllIdentities(mergedIdentities);
-      await replaceAllNotes(keptNotes);
+      const finalNotes = await replaceAllNotes(keptNotes, start);
 
-      habitsStore.set(keptHabits);
-      entriesStore.set(keptEntries);
+      habitsStore.set(finalHabits);
+      entriesStore.set(finalEntries);
       identitiesStore.set(mergedIdentities);
-      notesStore.set(keptNotes);
+      notesStore.set(finalNotes);
 
       if (data.settings) {
         const s = get(appSettings);
@@ -666,11 +660,8 @@ class ApiSyncProvider implements SyncProvider {
         });
       }
 
-      setSyncEnabled(true);
       return { lastSynced: start, status: 'success', conflicts: [] };
     } catch (e) {
-      const { setSyncEnabled } = await import('../sync');
-      setSyncEnabled(true);
       console.error('api replaceAll error:', e);
       return { lastSynced: start, status: 'error', conflicts: [] };
     }

@@ -31,19 +31,45 @@ export function setSyncEnabled(enabled: boolean) {
   if (enabled) scheduleFlush()
 }
 
-function isNetworkError(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 0
+// Offline, or a server-side failure (5xx, e.g. a cold-start timeout) worth
+// retrying. Anything else (bad input, unauthorized) would fail again.
+function isRetryable(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 0 || e.status >= 500)
+}
+
+// Pushes that have been sent but not yet answered. A server refresh waits for
+// these first, so its snapshot already includes them instead of racing them.
+const inFlight = new Set<Promise<unknown>>()
+
+export async function waitForPendingPushes(timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (inFlight.size && Date.now() < deadline) {
+    await Promise.race([
+      Promise.allSettled([...inFlight]),
+      new Promise(r => setTimeout(r, deadline - Date.now())),
+    ])
+  }
 }
 
 export async function pushRecord(collection: string, id: string, data: any) {
+  const p = doPush(collection, id, data)
+  inFlight.add(p)
+  try {
+    await p
+  } finally {
+    inFlight.delete(p)
+  }
+}
+
+async function doPush(collection: string, id: string, data: any) {
   if (!syncEnabled) return
   if (!(await apiSyncProvider.isAvailable())) return
   try {
     await apiSyncProvider.saveRecord(collection, id, data)
   } catch (e) {
-    if (isNetworkError(e)) {
+    if (isRetryable(e)) {
       await enqueue({ collection, id, data, delete: false })
-      console.warn(`Sync save ${collection}/${id} queued for retry (offline)`)
+      console.warn(`Sync save ${collection}/${id} queued for retry`)
       scheduleFlush()
     } else {
       console.error(`Sync save ${collection}/${id} failed:`, e)
@@ -58,9 +84,9 @@ export async function removeRecord(collection: string, id: string) {
   try {
     await apiSyncProvider.deleteRecord(collection, id)
   } catch (e) {
-    if (isNetworkError(e)) {
+    if (isRetryable(e)) {
       await enqueue({ collection, id, delete: true })
-      console.warn(`Sync delete ${collection}/${id} queued for retry (offline)`)
+      console.warn(`Sync delete ${collection}/${id} queued for retry`)
       scheduleFlush()
     } else {
       console.error(`Sync delete ${collection}/${id} failed:`, e)
@@ -88,7 +114,7 @@ export async function flushOutbox(): Promise<void> {
         if (seq != null) await dequeue(seq)
         await refreshStatus()
       } catch (e) {
-        if (isNetworkError(e)) {
+        if (isRetryable(e)) {
           scheduleFlush()
           return
         }
