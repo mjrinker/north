@@ -1,6 +1,7 @@
 import type { Habit, HabitEntry } from '../types';
 import { computeDailyStreak, computeLongestStreak, computeBreakDailyStreak, computeBreakWeeklyStreak, computeBreakLongestStreak } from '../lib/streakUtils';
 import { getLocalDateString, getStartOfWeek, weekStartFor } from '../lib/dates';
+import { isWeekly, weeklyRate, weeklyStreak, weeklyLongestStreak, cycleStart, cycleEnd, weeklyGoal } from '../lib/weekly';
 
 export interface HabitStats {
   habit: Habit;
@@ -102,18 +103,21 @@ function succeeded(habit: Habit, entry: HabitEntry | undefined): boolean {
   return !!entry?.standardMet;
 }
 
-// Share of eligible days in the window the habit succeeded. Days-per-week
-// habits only expect `daysPerWeek` of every 7 days.
+// Weekly build habits are scored per cycle ("3 times a week"), not per day.
+function isWeeklyBuild(habit: Habit): boolean {
+  return isWeekly(habit) && habit.metadata?.category !== 'break';
+}
+
+// Share of eligible days in the window the habit succeeded; for weekly build
+// habits, the share of cycles met.
 function windowRate(habit: Habit, habitEntries: HabitEntry[], window: string[]): number {
   const start = habitStart(habit, habitEntries);
+  if (isWeeklyBuild(habit)) return weeklyRate(habit, habitEntries, window, start);
   const byDate = new Map(habitEntries.map(e => [e.date, e]));
   const eligible = window.filter(d => d >= start);
   if (eligible.length === 0) return 0;
   const hits = eligible.filter(d => succeeded(habit, byDate.get(d))).length;
-  const expected = habit.schedule.daysPerWeek
-    ? Math.max(1, (eligible.length * Math.min(7, habit.schedule.daysPerWeek)) / 7)
-    : eligible.length;
-  return Math.min(1, hits / expected);
+  return Math.min(1, hits / eligible.length);
 }
 
 export function computeHabitStats(habit: Habit, entries: HabitEntry[], window: string[] = getLastNDays(RATE_WINDOW_DAYS)): HabitStats {
@@ -126,11 +130,17 @@ export function computeHabitStats(habit: Habit, entries: HabitEntry[], window: s
 
   const isBreak = habit.metadata?.category === 'break';
   const currentStreak = isBreak
-    ? habit.schedule.daysPerWeek
+    ? isWeekly(habit)
       ? computeBreakWeeklyStreak(habitEntries, weekStartFor(habit))
       : computeBreakDailyStreak(habitEntries)
-    : computeDailyStreak(habitEntries);
-  const longestStreak = isBreak ? computeBreakLongestStreak(habitEntries) : computeLongestStreak(habitEntries);
+    : isWeekly(habit)
+      ? weeklyStreak(habit, habitEntries)
+      : computeDailyStreak(habitEntries);
+  const longestStreak = isBreak
+    ? computeBreakLongestStreak(habitEntries)
+    : isWeekly(habit)
+      ? weeklyLongestStreak(habit, habitEntries)
+      : computeLongestStreak(habitEntries);
 
   return {
     habit,
@@ -155,12 +165,38 @@ export function computeGlobalStats(habits: Habit[], entries: HabitEntry[], windo
   }
   const starts = new Map(habits.map(h => [h.id, habitStart(h, [...(entriesByHabit.get(h.id)?.values() ?? [])])]));
 
+  // Weekly build habits score each day by their cycle: met if the cycle was
+  // met, missed if it ended unmet, skipped while it's still open.
+  const today = getLocalDateString();
+  const cycleMet = new Map<string, boolean>();
+  function weeklyDay(h: Habit, date: string): 'met' | 'missed' | 'open' {
+    const start = cycleStart(h, date);
+    const key = h.id + '|' + start;
+    let ok = cycleMet.get(key);
+    if (ok === undefined) {
+      const end = cycleEnd(h, start);
+      let count = 0;
+      for (const [d, e] of entriesByHabit.get(h.id) ?? []) if (e.standardMet && d >= start && d <= end) count++;
+      ok = count >= weeklyGoal(h).times;
+      cycleMet.set(key, ok);
+    }
+    if (ok) return 'met';
+    return cycleEnd(h, start) < today ? 'missed' : 'open';
+  }
+
   // Per day: how many of the habits that existed that day succeeded.
   const daily: DailyRate[] = window.map(date => {
     let met = 0;
     let total = 0;
     for (const h of habits) {
       if (date < (starts.get(h.id) ?? date)) continue;
+      if (isWeeklyBuild(h)) {
+        const status = weeklyDay(h, date);
+        if (status === 'open') continue;
+        total++;
+        if (status === 'met') met++;
+        continue;
+      }
       total++;
       if (succeeded(h, entriesByHabit.get(h.id)?.get(date))) met++;
     }

@@ -1,6 +1,7 @@
 import type { Habit, HabitEntry, CompletionResult } from '../types';
 import { getAllEntries, saveEntry, getEntry, clearAllEntries, getAllHabits } from './storage';
-import { getLocalDateString, weekStartFor, getWeekStart, parseLocalDate, toDateStr } from '../lib/dates';
+import { weekStartFor } from '../lib/dates';
+import { isWeekly, weeklyStreak } from '../lib/weekly';
 import { computeDailyStreak, computeBreakDailyStreak, computeBreakWeeklyStreak } from '../lib/streakUtils';
 import { isStandardMet, isTargetMet, progressPercentage } from '../lib/thresholds';
 import { entriesStore } from '../stores/entries';
@@ -96,54 +97,19 @@ export class HabitEngine {
     // Break habits maintain their streak on unlogged days (absence is success);
     // the streak resets only when a logged day fails the standard.
     if (habit.metadata?.category === 'break') {
-      if (habit.schedule.daysPerWeek) {
+      if (isWeekly(habit)) {
         return computeBreakWeeklyStreak(habitEntries, weekStartFor(habit));
       }
       return computeBreakDailyStreak(habitEntries);
     }
 
-    const metEntries = habitEntries.filter(e => e.standardMet);
-    if (habit.schedule.daysPerWeek) {
-      return HabitEngine.getWeeklyStreak(habit, metEntries);
-    }
-    return computeDailyStreak(metEntries);
+    // Weekly habits count met cycles ("3 times a week" → weeks with 3 met days).
+    if (isWeekly(habit)) return weeklyStreak(habit, habitEntries);
+    return computeDailyStreak(habitEntries.filter(e => e.standardMet));
   }
 
   async getStreak(): Promise<number> {
     return HabitEngine.getStreak(this.habit);
-  }
-
-  private static async getWeeklyStreak(habit: Habit, entries: HabitEntry[]): Promise<number> {
-    const startOfWeek = weekStartFor(habit);
-    const weekCounts = new Map<string, number>();
-    for (const e of entries) {
-      const weekStart = getWeekStart(parseLocalDate(e.date), startOfWeek);
-      const key = toDateStr(weekStart);
-      weekCounts.set(key, (weekCounts.get(key) || 0) + 1);
-    }
-
-    const daysPerWeek = habit.schedule.daysPerWeek!;
-    let streak = 0;
-    // Start from the current habit week (reset-time aware), then walk backwards
-    // by plain calendar weeks — never re-apply the reset shift to midnight dates.
-    const date = new Date(getLocalDateString());
-    date.setHours(0, 0, 0, 0);
-    const currentWeekStart = getWeekStart(date, startOfWeek);
-    const currentKey = toDateStr(currentWeekStart);
-    if ((weekCounts.get(currentKey) || 0) < daysPerWeek) {
-      date.setDate(date.getDate() - 7);
-    }
-    while (true) {
-      const ws = getWeekStart(date, startOfWeek);
-      const key = toDateStr(ws);
-      if ((weekCounts.get(key) || 0) >= daysPerWeek) {
-        streak++;
-        date.setDate(date.getDate() - 7);
-      } else {
-        break;
-      }
-    }
-    return streak;
   }
 
   static getNextOccurrence(habit: Habit): Date | null {

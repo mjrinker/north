@@ -36,12 +36,16 @@
   let depIds = $state<string[]>(habit.dependsOn?.habitIds ?? []);
   let depMode = $state<'and' | 'or'>(habit.dependsOn?.mode ?? 'and');
   let linkIds = $state<string[]>([...(habit.linkedHabitIds ?? [])]);
-  let frequency = $state(habit.schedule.frequency);
+  // Older "Days per week" habits open as Weekly, N times every 1 week.
+  const legacyDpw = habit.schedule.frequency === 'days_per_week';
+  let frequency = $state<string>(legacyDpw ? 'weekly' : habit.schedule.frequency);
+  // Weekly: completions needed per cycle of `interval` weeks.
+  let timesPerCycle = $state(legacyDpw ? (habit.schedule.daysPerWeek ?? habit.schedule.interval ?? 1) : (habit.schedule.daysPerWeek ?? 1));
   // null = follow the app-wide "Week starts on" setting.
   let startOfWeek = $state<number | null>(habit.schedule.startOfWeek ?? null);
-  let showStartOfWeek = $derived(frequency === 'weekly' || frequency === 'days_per_week');
+  let showStartOfWeek = $derived(frequency === 'weekly');
   const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  let interval = $state(habit.schedule.interval);
+  let interval = $state(legacyDpw ? 1 : habit.schedule.interval);
   let habitTags = $state<string[]>(habit.tags ?? []);
   let existingTags = $derived(Array.from(new Set(allHabits.flatMap(h => h.tags ?? []))));
   let showStandard = $derived(type !== 'binary');
@@ -102,7 +106,7 @@
         emoji: emoji || undefined,
         pauseUntil: paused ? (pauseMode === 'until' ? pauseUntilDate || undefined : undefined) : undefined,
       },
-      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'days_per_week' ? interval : undefined, startOfWeek: showStartOfWeek && startOfWeek != null ? startOfWeek : undefined }
+      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'weekly' ? Math.min(7 * Math.max(1, interval), Math.max(1, Math.round(timesPerCycle) || 1)) : undefined, startOfWeek: showStartOfWeek && startOfWeek != null ? startOfWeek : undefined }
     };
     updateHabit(updated);
     if (effectiveLinks.length || habit.linkedHabitIds?.length) setLinkedHabits(updated, effectiveLinks);
@@ -200,7 +204,6 @@
         <label for="edit-frequency">Repeat</label>
         <select id="edit-frequency" bind:value={frequency}>
           <option value="daily">Every day</option>
-          <option value="days_per_week">Days per week</option>
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
           <option value="custom">Every few days</option>
@@ -208,13 +211,19 @@
       </div>
       {#if frequency !== 'daily'}
         <div class="field">
-          <label for="edit-interval">{frequency === 'days_per_week' ? 'Days per week' : frequency === 'weekly' ? 'Every … weeks' : frequency === 'monthly' ? 'Every … months' : 'Every … days'}</label>
-          <input id="edit-interval" type="number" inputmode="numeric" bind:value={interval} min="1" max={frequency === 'days_per_week' ? 7 : undefined} />
+          <label for="edit-interval">{frequency === 'weekly' ? 'Every … weeks' : frequency === 'monthly' ? 'Every … months' : 'Every … days'}</label>
+          <input id="edit-interval" type="number" inputmode="numeric" bind:value={interval} min="1" />
         </div>
       {/if}
     </div>
 
 
+    {#if frequency === 'weekly'}
+      <div class="field">
+        <label for="edit-times">{interval > 1 ? `Times every ${interval} weeks` : 'Times per week'}</label>
+        <input id="edit-times" type="number" inputmode="numeric" bind:value={timesPerCycle} min="1" max={7 * Math.max(1, interval)} />
+      </div>
+    {/if}
     {#if showStartOfWeek}
       <div class="field">
         <label for="edit-sow">Week starts on</label>

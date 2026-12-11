@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Habit } from '../types';
   import { HabitEngine } from '../services/habitEngine';
-  import { getEntry } from '../services/storage';
+  import { getEntry, getEntriesByHabitId } from '../services/storage';
+  import { isWeekly, weeklyGoal, currentCycle, cycleLabel, type CycleProgress } from '../lib/weekly';
   import { habitsStore } from '../stores/habits';
   import { getLocalDateString } from '../lib/dates';
   import { isStandardMet as metStandard, isTargetMet as metTarget, progressPercentage, thresholdTone } from '../lib/thresholds';
@@ -27,6 +28,11 @@
   habitsStore.subscribe(v => allHabits = v);
 
   let streak = $state(0);
+  // Weekly build habits: progress through the cycle containing `date`.
+  let isWeeklyBuild = $derived(isWeekly(habit) && habit.metadata?.category !== 'break');
+  let cycle = $state<CycleProgress | null>(null);
+  let streakWeeks = $derived(isWeekly(habit) ? weeklyGoal(habit).weeks : 0);
+  let streakTitle = $derived(`${streak} ${streakWeeks === 1 ? 'week' : streakWeeks > 1 ? 'cycle' : 'day'} streak`);
   let todayEntry = $state<{ value: number; standardMet: boolean; targetMet: boolean; _v: number } | null>(null);
   let entryVersion = $state(0);
   let trigger = $state(0);
@@ -106,6 +112,13 @@
           }
         }
         if (_gen !== gen) return;
+        if (isWeekly(habit) && habit.metadata?.category !== 'break') {
+          const habitEntries = await getEntriesByHabitId(habit.id);
+          if (_gen !== gen) return;
+          cycle = currentCycle(habit, habitEntries, date);
+        } else {
+          cycle = null;
+        }
         streak = await HabitEngine.getStreak(habit);
       } catch (e) {
         console.error('Habit effect error:', e);
@@ -375,8 +388,13 @@
     </div>
     <div class="meta">
       {#if progressText}<span>{progressText}</span>{/if}
+      {#if isWeeklyBuild && cycle}
+        <span class="meta-cycle tabular" class:met={cycle.met} title="{cycle.count} of {cycle.times} done {cycleLabel(cycle.weeks)}">
+          {#if cycle.met}<Icon icon="mdi:check-circle" />{/if}{Math.min(cycle.count, cycle.times)}/{cycle.times} {cycleLabel(cycle.weeks)}
+        </span>
+      {/if}
       {#if streak > 0}
-        <span class="meta-streak tabular" title="{streak} {habit.schedule.daysPerWeek ? 'week' : 'day'} streak"><Icon icon="mdi:fire" />{streak}{habit.schedule.daysPerWeek ? 'w' : ''}</span>
+        <span class="meta-streak tabular" title={streakTitle}><Icon icon="mdi:fire" />{streak}{streakWeeks === 1 ? 'w' : ''}</span>
       {/if}
       {#if notesCount && notesCount > 0}
         <button class="meta-notes" use:useNoteClick aria-label="{notesCount} notes">
@@ -581,6 +599,21 @@
     margin-top: 1px;
     font-size: var(--text-sm);
     color: var(--text-2);
+  }
+
+  .meta-cycle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .meta-cycle.met {
+    color: var(--success);
+    font-weight: 600;
+  }
+
+  .meta-cycle :global(svg) {
+    font-size: 14px;
   }
 
   .meta-streak {

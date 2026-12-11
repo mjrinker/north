@@ -7,6 +7,7 @@
   import Icon from '@iconify/svelte';
   import { habitColorVars } from '../../lib/color';
   import { appSettings } from '../../lib/settings';
+  import { isWeekly, weeklyGoal } from '../../lib/weekly';
 
   let allHabits = $state<Habit[]>([]);
   let allEntries = $state<HabitEntry[]>([]);
@@ -79,7 +80,7 @@
   let currentBucketLabel = $derived(bucketSize === 'day' ? 'Today' : bucketSize === 'week' ? 'This week' : 'This month');
 
   function streakUnit(h: Habit, n: number) {
-    const unit = h.schedule.daysPerWeek ? 'week' : 'day';
+    const unit = isWeekly(h) ? (weeklyGoal(h).weeks === 1 ? 'week' : 'cycle') : 'day';
     return `${n} ${unit}${n === 1 ? '' : 's'}`;
   }
 </script>

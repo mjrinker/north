@@ -33,6 +33,8 @@
   let linkCandidates = $derived(habits.filter(h => h.type === type && h.status !== 'deleted' && h.id));
   let frequency = $state('daily');
   let interval = $state(1);
+  // Weekly: completions needed per cycle of `interval` weeks.
+  let timesPerCycle = $state(1);
   let habitTags = $state<string[]>([]);
   let showStandard = $derived(type !== 'binary');
   let existingTags = $derived(Array.from(new Set(habits.flatMap(h => h.tags ?? []))));
@@ -49,7 +51,7 @@
   let thresholdsDefaulted = $state(true);
   // null = follow the app-wide "Week starts on" setting.
   let startOfWeek = $state<number | null>(null);
-  let showStartOfWeek = $derived(frequency === 'weekly' || frequency === 'days_per_week');
+  let showStartOfWeek = $derived(frequency === 'weekly');
   const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   let advancedOpen = $state(false);
 
@@ -101,7 +103,7 @@
       schedule: {
         frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week',
         interval,
-        daysPerWeek: frequency === 'days_per_week' ? interval : undefined,
+        daysPerWeek: frequency === 'weekly' ? Math.min(7 * Math.max(1, interval), Math.max(1, Math.round(timesPerCycle) || 1)) : undefined,
         startOfWeek: showStartOfWeek && startOfWeek != null ? startOfWeek : undefined,
         startDate: new Date()
       },
@@ -205,7 +207,6 @@
         <label for="frequency">Repeat</label>
         <select id="frequency" bind:value={frequency}>
           <option value="daily">Every day</option>
-          <option value="days_per_week">Days per week</option>
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
           <option value="custom">Every few days</option>
@@ -213,13 +214,19 @@
       </div>
       {#if frequency !== 'daily'}
         <div class="field">
-          <label for="interval">{frequency === 'days_per_week' ? 'Days per week' : frequency === 'weekly' ? 'Every … weeks' : frequency === 'monthly' ? 'Every … months' : 'Every … days'}</label>
-          <input id="interval" type="number" inputmode="numeric" bind:value={interval} min="1" max={frequency === 'days_per_week' ? 7 : undefined} />
+          <label for="interval">{frequency === 'weekly' ? 'Every … weeks' : frequency === 'monthly' ? 'Every … months' : 'Every … days'}</label>
+          <input id="interval" type="number" inputmode="numeric" bind:value={interval} min="1" />
         </div>
       {/if}
     </div>
 
 
+    {#if frequency === 'weekly'}
+      <div class="field">
+        <label for="times">{interval > 1 ? `Times every ${interval} weeks` : 'Times per week'}</label>
+        <input id="times" type="number" inputmode="numeric" bind:value={timesPerCycle} min="1" max={7 * Math.max(1, interval)} />
+      </div>
+    {/if}
     {#if showStartOfWeek}
       <div class="field">
         <label for="startOfWeek">Week starts on</label>
