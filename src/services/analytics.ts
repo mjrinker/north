@@ -1,6 +1,6 @@
 import type { Habit, HabitEntry } from '../types';
 import { computeDailyStreak, computeLongestStreak, computeBreakDailyStreak, computeBreakWeeklyStreak, computeBreakLongestStreak } from '../lib/streakUtils';
-import { getLocalDateString, getStartOfWeek } from '../lib/dates';
+import { getLocalDateString, getStartOfWeek, weekStartFor } from '../lib/dates';
 
 export interface HabitStats {
   habit: Habit;
@@ -127,7 +127,7 @@ export function computeHabitStats(habit: Habit, entries: HabitEntry[], window: s
   const isBreak = habit.metadata?.category === 'break';
   const currentStreak = isBreak
     ? habit.schedule.daysPerWeek
-      ? computeBreakWeeklyStreak(habitEntries, getStartOfWeek())
+      ? computeBreakWeeklyStreak(habitEntries, weekStartFor(habit))
       : computeBreakDailyStreak(habitEntries)
     : computeDailyStreak(habitEntries);
   const longestStreak = isBreak ? computeBreakLongestStreak(habitEntries) : computeLongestStreak(habitEntries);

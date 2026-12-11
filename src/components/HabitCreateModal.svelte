@@ -12,6 +12,7 @@
   import HabitShortcutSection from './HabitShortcutSection.svelte';
   import DurationField from './DurationField.svelte';
   import Icon from '@iconify/svelte';
+  import { appSettings } from '../lib/settings';
 
   let {
     habits,
@@ -46,6 +47,10 @@
   let unit = $state('times');
   let unitDefaulted = $state(true);
   let thresholdsDefaulted = $state(true);
+  // null = follow the app-wide "Week starts on" setting.
+  let startOfWeek = $state<number | null>(null);
+  let showStartOfWeek = $derived(frequency === 'weekly' || frequency === 'days_per_week');
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   let advancedOpen = $state(false);
 
   $effect(() => {
@@ -97,6 +102,7 @@
         frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week',
         interval,
         daysPerWeek: frequency === 'days_per_week' ? interval : undefined,
+        startOfWeek: showStartOfWeek && startOfWeek != null ? startOfWeek : undefined,
         startDate: new Date()
       },
       metadata: {
@@ -213,6 +219,18 @@
       {/if}
     </div>
 
+
+    {#if showStartOfWeek}
+      <div class="field">
+        <label for="startOfWeek">Week starts on</label>
+        <select id="startOfWeek" bind:value={startOfWeek}>
+          <option value={null}>Default ({DAY_NAMES[$appSettings.startOfWeek]})</option>
+          {#each DAY_NAMES as day, i}
+            <option value={i}>{day}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
 
     <div class="field">
       <span class="field-label">Tags</span>

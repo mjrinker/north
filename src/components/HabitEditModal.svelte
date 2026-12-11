@@ -14,6 +14,7 @@
   import DurationField from './DurationField.svelte';
   import HabitLogTab from './HabitLogTab.svelte';
   import Icon from '@iconify/svelte';
+  import { appSettings } from '../lib/settings';
 
   let {
     habit,
@@ -36,6 +37,10 @@
   let depMode = $state<'and' | 'or'>(habit.dependsOn?.mode ?? 'and');
   let linkIds = $state<string[]>([...(habit.linkedHabitIds ?? [])]);
   let frequency = $state(habit.schedule.frequency);
+  // null = follow the app-wide "Week starts on" setting.
+  let startOfWeek = $state<number | null>(habit.schedule.startOfWeek ?? null);
+  let showStartOfWeek = $derived(frequency === 'weekly' || frequency === 'days_per_week');
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   let interval = $state(habit.schedule.interval);
   let habitTags = $state<string[]>(habit.tags ?? []);
   let existingTags = $derived(Array.from(new Set(allHabits.flatMap(h => h.tags ?? []))));
@@ -97,7 +102,7 @@
         emoji: emoji || undefined,
         pauseUntil: paused ? (pauseMode === 'until' ? pauseUntilDate || undefined : undefined) : undefined,
       },
-      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'days_per_week' ? interval : undefined }
+      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'days_per_week' ? interval : undefined, startOfWeek: showStartOfWeek && startOfWeek != null ? startOfWeek : undefined }
     };
     updateHabit(updated);
     if (effectiveLinks.length || habit.linkedHabitIds?.length) setLinkedHabits(updated, effectiveLinks);
@@ -209,6 +214,18 @@
       {/if}
     </div>
 
+
+    {#if showStartOfWeek}
+      <div class="field">
+        <label for="edit-sow">Week starts on</label>
+        <select id="edit-sow" bind:value={startOfWeek}>
+          <option value={null}>Default ({DAY_NAMES[$appSettings.startOfWeek]})</option>
+          {#each DAY_NAMES as day, i}
+            <option value={i}>{day}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
 
     <div class="field">
       <span class="field-label">Tags</span>

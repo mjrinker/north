@@ -40,6 +40,17 @@ export function getStartOfWeek(): number {
   return 1;
 }
 
+// Weekly and days-per-week habits run on weekly cycles.
+export function usesWeekStart(habit: { schedule: { frequency: string } }): boolean {
+  return habit.schedule.frequency === 'weekly' || habit.schedule.frequency === 'days_per_week';
+}
+
+// A habit's own "Week starts on" override, else the app-wide setting.
+export function weekStartFor(habit: { schedule: { startOfWeek?: number | null } }): number {
+  const own = habit.schedule.startOfWeek;
+  return own != null && own >= 0 && own <= 6 ? own : getStartOfWeek();
+}
+
 export function getWeekStart(d: Date, startOfWeek: number = getStartOfWeek()): Date {
   const date = new Date(d);
   const day = date.getDay();

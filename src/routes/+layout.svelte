@@ -2,6 +2,7 @@
   import '../styles/global.css';
   import { get } from 'svelte/store';
   import { appSettings } from '../lib/settings';
+  import { normalizeWeekStartOverrides } from '../lib/weekStartOverrides';
   import { applyThemeEffect } from '../stores/theme';
   import { initRemoteLogger } from '../lib/remoteLogger';
   initRemoteLogger();
@@ -25,6 +26,7 @@
 
   $effect(() => {
     appSettings.init();
+    void normalizeWeekStartOverrides().catch(e => console.error('week-start cleanup failed:', e));
     return applyThemeEffect();
   });
 
