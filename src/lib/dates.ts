@@ -27,7 +27,20 @@ function getStoredResetTime(): string | null {
   return null;
 }
 
-export function getWeekStart(d: Date, startOfWeek: number = 1): Date {
+// The app-wide "Week starts on" setting (0 = Sunday … 6 = Saturday; default Monday).
+// Read straight from storage, like the reset time, so it works outside components.
+export function getStartOfWeek(): number {
+  try {
+    const raw = localStorage.getItem('appSettings');
+    if (raw) {
+      const v = JSON.parse(raw).startOfWeek;
+      if (Number.isInteger(v) && v >= 0 && v <= 6) return v;
+    }
+  } catch {}
+  return 1;
+}
+
+export function getWeekStart(d: Date, startOfWeek: number = getStartOfWeek()): Date {
   const date = new Date(d);
   const day = date.getDay();
   const diff = (day - startOfWeek + 7) % 7;

@@ -1,6 +1,6 @@
 import type { Habit, HabitEntry } from '../types';
 import { computeDailyStreak, computeLongestStreak, computeBreakDailyStreak, computeBreakWeeklyStreak, computeBreakLongestStreak } from '../lib/streakUtils';
-import { getLocalDateString } from '../lib/dates';
+import { getLocalDateString, getStartOfWeek } from '../lib/dates';
 
 export interface HabitStats {
   habit: Habit;
@@ -56,7 +56,7 @@ export interface RateBucket {
 
 // Groups the per-day series into `size` buckets: 'day', calendar 'week'
 // (starting `startOfWeek`) or calendar 'month'. Each bucket sums met/total.
-export function bucketDaily(daily: DailyRate[], size: 'day' | 'week' | 'month', startOfWeek = 1): RateBucket[] {
+export function bucketDaily(daily: DailyRate[], size: 'day' | 'week' | 'month', startOfWeek = getStartOfWeek()): RateBucket[] {
   const buckets: RateBucket[] = [];
   const keyOf = (date: string) => {
     if (size === 'day') return date;
@@ -127,7 +127,7 @@ export function computeHabitStats(habit: Habit, entries: HabitEntry[], window: s
   const isBreak = habit.metadata?.category === 'break';
   const currentStreak = isBreak
     ? habit.schedule.daysPerWeek
-      ? computeBreakWeeklyStreak(habitEntries, habit.schedule.startOfWeek ?? 1)
+      ? computeBreakWeeklyStreak(habitEntries, getStartOfWeek())
       : computeBreakDailyStreak(habitEntries)
     : computeDailyStreak(habitEntries);
   const longestStreak = isBreak ? computeBreakLongestStreak(habitEntries) : computeLongestStreak(habitEntries);
@@ -197,6 +197,7 @@ export function getLastNDays(n: number): string[] {
 
 export interface HeatmapDay {
   date: string;
+  // Row within the week (0 = the first day of the week per the "Week starts on" setting).
   dayOfWeek: number;
   weekOffset: number;
   value: number;
@@ -205,7 +206,8 @@ export interface HeatmapDay {
 export function buildHeatmapData(
   entries: HabitEntry[],
   days: string[],
-  habitId?: string
+  habitId?: string,
+  startOfWeek = getStartOfWeek()
 ): HeatmapDay[] {
   // Counts days a habit met its standard (not merely logged).
   const filtered = (habitId ? entries.filter(e => e.habitId === habitId) : entries).filter(e => e.standardMet);
@@ -213,12 +215,12 @@ export function buildHeatmapData(
   for (const e of filtered) {
     map.set(e.date, (map.get(e.date) ?? 0) + 1);
   }
-  // Columns are calendar weeks starting Sunday, so rows line up by weekday.
+  // Columns are weeks beginning on the configured start day, so rows line up by weekday.
   const ref = new Date(days[0] + 'T12:00:00');
-  ref.setDate(ref.getDate() - ref.getDay());
+  ref.setDate(ref.getDate() - ((ref.getDay() - startOfWeek + 7) % 7));
   return days.map(date => {
     const d = new Date(date + 'T12:00:00');
-    const dayOfWeek = d.getDay();
+    const dayOfWeek = (d.getDay() - startOfWeek + 7) % 7;
     const weekOffset = Math.round((d.getTime() - ref.getTime()) / (24 * 60 * 60 * 1000)) / 7 | 0;
     return { date, dayOfWeek, weekOffset, value: map.get(date) ?? 0 };
   });

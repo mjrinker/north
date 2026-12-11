@@ -1,6 +1,6 @@
 import type { Habit, HabitEntry, CompletionResult } from '../types';
 import { getAllEntries, saveEntry, getEntry, clearAllEntries, getAllHabits } from './storage';
-import { getLocalDateString, getWeekStart, parseLocalDate, toDateStr } from '../lib/dates';
+import { getLocalDateString, getStartOfWeek, getWeekStart, parseLocalDate, toDateStr } from '../lib/dates';
 import { computeDailyStreak, computeBreakDailyStreak, computeBreakWeeklyStreak } from '../lib/streakUtils';
 import { isStandardMet, isTargetMet, progressPercentage } from '../lib/thresholds';
 import { entriesStore } from '../stores/entries';
@@ -97,7 +97,7 @@ export class HabitEngine {
     // the streak resets only when a logged day fails the standard.
     if (habit.metadata?.category === 'break') {
       if (habit.schedule.daysPerWeek) {
-        return computeBreakWeeklyStreak(habitEntries, habit.schedule.startOfWeek ?? 1);
+        return computeBreakWeeklyStreak(habitEntries, getStartOfWeek());
       }
       return computeBreakDailyStreak(habitEntries);
     }
@@ -114,7 +114,7 @@ export class HabitEngine {
   }
 
   private static async getWeeklyStreak(habit: Habit, entries: HabitEntry[]): Promise<number> {
-    const startOfWeek = habit.schedule.startOfWeek ?? 1;
+    const startOfWeek = getStartOfWeek();
     const weekCounts = new Map<string, number>();
     for (const e of entries) {
       const weekStart = getWeekStart(parseLocalDate(e.date), startOfWeek);

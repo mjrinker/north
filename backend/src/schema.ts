@@ -160,6 +160,7 @@ export const schema = createSchema<GraphQLContext>({
       accentColor: String
       mainColor: String
       launchScreen: String
+      startOfWeek: Int        # 0 = Sunday … 6 = Saturday
       updatedAt: DateTime
     }
 
@@ -310,6 +311,7 @@ input AddNoteInput {
       accentColor: String
       mainColor: String
       launchScreen: String
+      startOfWeek: Int
     }
 
     input ClientLogInput {

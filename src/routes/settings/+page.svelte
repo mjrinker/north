@@ -289,6 +289,14 @@
       <input class="inline-select" type="time" value={s.resetTime} oninput={(e) => update({ resetTime: (e.target as HTMLInputElement).value })} aria-label="New day starts at" />
     </div>
     <div class="row">
+      <span class="row-label">Week starts on</span>
+      <select class="inline-select" value={s.startOfWeek} onchange={(e) => update({ startOfWeek: Number((e.target as HTMLSelectElement).value) })} aria-label="Week starts on">
+        {#each ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as day, i}
+          <option value={i}>{day}</option>
+        {/each}
+      </select>
+    </div>
+    <div class="row">
       <span class="row-label">Open the app to</span>
       <select class="inline-select" value={s.launchScreen} onchange={(e) => update({ launchScreen: (e.target as HTMLSelectElement).value as LaunchScreen })} aria-label="Launch screen">
         <option value="/today">Today</option>

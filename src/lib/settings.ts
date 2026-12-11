@@ -11,6 +11,8 @@ export interface AppSettings {
   accentColor: string;
   mainColor: string;
   launchScreen: LaunchScreen;
+  // Day weekly cycles begin on: 0 = Sunday … 6 = Saturday.
+  startOfWeek: number;
   habitOrder: string[];
 }
 
@@ -23,6 +25,7 @@ export const defaultSettings: AppSettings = {
   accentColor: '',
   mainColor: '',
   launchScreen: '/today',
+  startOfWeek: 1,
   habitOrder: [],
 };
 

@@ -6,6 +6,7 @@
   import Heatmap from '../../components/Heatmap.svelte';
   import Icon from '@iconify/svelte';
   import { habitColorVars } from '../../lib/color';
+  import { appSettings } from '../../lib/settings';
 
   let allHabits = $state<Habit[]>([]);
   let allEntries = $state<HabitEntry[]>([]);
@@ -51,9 +52,9 @@
 
   // Up to ~5 weeks shows a bar per day; up to ~6 months, per week; longer, per month.
   let bucketSize = $derived<'day' | 'week' | 'month'>(rangeWindow.length <= 35 ? 'day' : rangeWindow.length <= 190 ? 'week' : 'month');
-  let bars = $derived(bucketDaily(globalStats.daily, bucketSize));
+  let bars = $derived(bucketDaily(globalStats.daily, bucketSize, $appSettings.startOfWeek));
 
-  let heatmapData = $derived(buildHeatmapData(entries, days, selectedHabitId === 'all' ? undefined : selectedHabitId));
+  let heatmapData = $derived(buildHeatmapData(entries, days, selectedHabitId === 'all' ? undefined : selectedHabitId, $appSettings.startOfWeek));
   let heatmapMax = $derived(selectedHabitId === 'all' ? Math.max(habits.length, 1) : 1);
 
   function pct(v: number): string {

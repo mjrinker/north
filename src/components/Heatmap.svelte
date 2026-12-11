@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { HeatmapDay } from '../services/analytics';
+  import { appSettings } from '../lib/settings';
 
   // Calendar heatmap: one column per week, one row per weekday, a single-hue
   // ramp of the accent (darker = more habits met). Hover or tap a day for its count.
   let { data, max = 1, unitLabel = 'met' }: { data: HeatmapDay[]; max?: number; unitLabel?: string } = $props();
 
-  const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  // Row labels start on the configured first day of the week.
+  let DAY_LABELS = $derived(Array.from({ length: 7 }, (_, i) => WEEKDAY_LETTERS[($appSettings.startOfWeek + i) % 7]));
 
   let weeks = $derived.by(() => {
     const groups: (HeatmapDay | null)[][] = [];

@@ -902,6 +902,7 @@ type UserSettings {
   accentColor: String
   mainColor: String
   launchScreen: String
+  startOfWeek: Int   # 0 = Sunday … 6 = Saturday
   updatedAt: DateTime
 }
 
@@ -1039,6 +1040,7 @@ input UpsertSettingsInput {
   accentColor: String
   mainColor: String
   launchScreen: String
+  startOfWeek: Int
 }`,
     },
     {

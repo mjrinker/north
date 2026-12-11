@@ -12,6 +12,7 @@ export interface Schedule {
 	preferredTime?: string; // HH:MM 24h format
 
 	// Day the week starts on for weekly streaks: 0=Sunday ... 6=Saturday (default 1=Monday)
+	/** @deprecated Superseded by the app-wide "Week starts on" setting; no longer read. */
 	startOfWeek?: number;
 	
 	// For complex recurrence patterns (e.g., iCal RRULE)

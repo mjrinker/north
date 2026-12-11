@@ -232,21 +232,26 @@ class ApiSyncProvider implements SyncProvider {
   }
 
   private async upsertSettings(s: AppSettings): Promise<void> {
-    await gql(
-      `mutation ($input: UpsertSettingsInput!) {
+    const input: Record<string, unknown> = {
+      resetTime: s.resetTime,
+      themeMode: s.themeMode,
+      oled: s.oled,
+      accentColor: s.accentColor || null,
+      mainColor: s.mainColor || null,
+      launchScreen: s.launchScreen,
+      startOfWeek: s.startOfWeek,
+    };
+    const mutation = `mutation ($input: UpsertSettingsInput!) {
          upsertSettings(input: $input) { userId }
-       }`,
-      {
-        input: {
-          resetTime: s.resetTime,
-          themeMode: s.themeMode,
-          oled: s.oled,
-          accentColor: s.accentColor || null,
-          mainColor: s.mainColor || null,
-          launchScreen: s.launchScreen,
-        },
-      },
-    );
+       }`;
+    try {
+      await gql(mutation, { input });
+    } catch (e) {
+      // An API deployed before startOfWeek existed rejects the field: save the rest.
+      if (!/startOfWeek/.test(String((e as Error)?.message ?? ''))) throw e;
+      delete input.startOfWeek;
+      await gql(mutation, { input });
+    }
   }
 
   async uploadAll(opts?: { since?: Date | null }): Promise<SyncResult> {
@@ -363,6 +368,19 @@ class ApiSyncProvider implements SyncProvider {
         { auth: true },
       ),
     ]).then(([h, n, i, s]) => [h?.habits, n?.notes, i?.identities, s?.settings]);
+
+    // Asked separately so an API deployed before this field existed can't fail
+    // the whole refresh.
+    if (settings) {
+      try {
+        const r = await gql<{ settings: { startOfWeek: number | null } | null }>(
+          `query { settings { startOfWeek } }`,
+          undefined,
+          { auth: true },
+        );
+        settings.startOfWeek = r?.settings?.startOfWeek ?? null;
+      } catch {}
+    }
 
     // Fetch all entries in pages. A single `entries` query is silently capped
     // at 1000 rows by the backend, which truncates history for large datasets.
@@ -498,6 +516,7 @@ class ApiSyncProvider implements SyncProvider {
           accentColor: data.settings.accentColor ?? s.accentColor,
           mainColor: data.settings.mainColor ?? s.mainColor,
           launchScreen: (data.settings.launchScreen as AppSettings['launchScreen']) ?? s.launchScreen,
+          startOfWeek: data.settings.startOfWeek ?? s.startOfWeek,
         });
       }
 
@@ -657,6 +676,7 @@ class ApiSyncProvider implements SyncProvider {
           accentColor: data.settings.accentColor ?? s.accentColor,
           mainColor: data.settings.mainColor ?? s.mainColor,
           launchScreen: (data.settings.launchScreen as AppSettings['launchScreen']) ?? s.launchScreen,
+          startOfWeek: data.settings.startOfWeek ?? s.startOfWeek,
         });
       }
 

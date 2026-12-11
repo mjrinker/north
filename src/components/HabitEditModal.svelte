@@ -50,8 +50,6 @@
   let webhooks = $state<HabitWebhooks>(habit.webhooks ?? {});
   let shortcuts = $state<HabitShortcuts>(habit.shortcuts ?? {});
   let unit = $state(habit.unit || (habit.type === 'duration' ? 'second' : 'time'));
-  let startOfWeek = $state(habit.schedule.startOfWeek ?? 1);
-  let showStartOfWeek = $derived(frequency === 'weekly' || frequency === 'days_per_week');
 
   let paused = $state(isHabitPaused(habit));
   let pauseMode = $state(habit.metadata?.pauseUntil ? 'until' : 'indefinite');
@@ -99,7 +97,7 @@
         emoji: emoji || undefined,
         pauseUntil: paused ? (pauseMode === 'until' ? pauseUntilDate || undefined : undefined) : undefined,
       },
-      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'days_per_week' ? interval : undefined, startOfWeek }
+      schedule: { ...habit.schedule, frequency: frequency as 'daily' | 'weekly' | 'monthly' | 'custom' | 'days_per_week', interval, daysPerWeek: frequency === 'days_per_week' ? interval : undefined }
     };
     updateHabit(updated);
     if (effectiveLinks.length || habit.linkedHabitIds?.length) setLinkedHabits(updated, effectiveLinks);
@@ -211,20 +209,6 @@
       {/if}
     </div>
 
-    {#if showStartOfWeek}
-      <div class="field">
-        <label for="edit-sow">Week starts on</label>
-        <select id="edit-sow" bind:value={startOfWeek}>
-          <option value={0}>Sunday</option>
-          <option value={1}>Monday</option>
-          <option value={2}>Tuesday</option>
-          <option value={3}>Wednesday</option>
-          <option value={4}>Thursday</option>
-          <option value={5}>Friday</option>
-          <option value={6}>Saturday</option>
-        </select>
-      </div>
-    {/if}
 
     <div class="field">
       <span class="field-label">Tags</span>

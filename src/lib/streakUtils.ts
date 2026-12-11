@@ -1,5 +1,5 @@
 import type { HabitEntry } from '../types';
-import { getLocalDateString, getWeekStart, parseLocalDate, toDateStr } from './dates';
+import { getLocalDateString, getStartOfWeek, getWeekStart, parseLocalDate, toDateStr } from './dates';
 
 export function computeDailyStreak(entries: HabitEntry[]): number {
   const completedDates = new Set(entries.filter(e => e.standardMet).map(e => e.date));
@@ -38,7 +38,7 @@ export function computeBreakDailyStreak(entries: HabitEntry[]): number {
   return streak;
 }
 
-export function computeBreakWeeklyStreak(entries: HabitEntry[], startOfWeek = 1): number {
+export function computeBreakWeeklyStreak(entries: HabitEntry[], startOfWeek = getStartOfWeek()): number {
   if (entries.length === 0) return 0;
   const failedWeeks = new Set<string>();
   let earliest = entries[0].date;
