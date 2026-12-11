@@ -5,6 +5,9 @@
   import { appSettings, updateSettings, type AppSettings, type ThemeMode, type LaunchScreen } from '../../lib/settings'
   import ColorPickerModal from '../../components/ColorPickerModal.svelte'
   import LogoutConfirmModal from '../../components/LogoutConfirmModal.svelte'
+  import AppIconModal from '../../components/AppIconModal.svelte'
+  import { iconDataUrl } from '../../lib/icon'
+  import { iconColors } from '../../lib/appIcon'
   import { resolveThemeMode } from '../../stores/theme'
   import { habitsStore } from '../../stores/habits'
   import { pauseAllHabits, resumeAllHabits } from '../../lib/habitUtils'
@@ -59,6 +62,7 @@
 
   let pickerType = $state<'accent' | 'main' | null>(null);
   let showLogoutConfirm = $state(false);
+  let showAppIcon = $state(false);
   let prevAccentColor = $state('');
   let prevMainColor = $state('');
   let undoAccent = $state(false);
@@ -268,6 +272,11 @@
         <Icon icon="mdi:chevron-right" class="chev" />
       </button>
     </div>
+    <button class="row link" onclick={() => showAppIcon = true}>
+      <span class="row-label">App icon</span>
+      <img class="app-icon-preview" src={iconDataUrl(...iconColors(s))} alt="" width="28" height="28" />
+      <Icon icon="mdi:chevron-right" class="chev" />
+    </button>
   </div>
 
   <h2 class="section-label">Organize</h2>
@@ -388,6 +397,10 @@
     onConfirm={handlePickerConfirm}
     onClose={handlePickerClose}
   />
+{/if}
+
+{#if showAppIcon}
+  <AppIconModal onClose={() => showAppIcon = false} />
 {/if}
 
 {#if showLogoutConfirm}
@@ -555,5 +568,10 @@
 
   .signout .row {
     justify-content: center;
+  }
+
+  .app-icon-preview {
+    border-radius: 22%;
+    margin-left: auto;
   }
 </style>

@@ -12,6 +12,7 @@
   import ErrorBoundary from '../components/ErrorBoundary.svelte';
   import Icon from '@iconify/svelte';
   import { iconDataUrl } from '../lib/icon';
+  import { applyAppIcon, captureInstallPrompt } from '../lib/appIcon';
   let { children }: { children: any } = $props();
   let currentUser = $state<any>(null);
 
@@ -22,6 +23,14 @@
   $effect(() => {
     const unsub = appSettings.subscribe(v => settings = v);
     return unsub;
+  });
+
+  // Keep the icon a home-screen install would pick up in the current colors.
+  captureInstallPrompt();
+  $effect(() => {
+    const colors = { mainColor: settings.mainColor, accentColor: settings.accentColor };
+    const t = setTimeout(() => void applyAppIcon(colors).catch(e => console.error('app icon update failed:', e)), 300);
+    return () => clearTimeout(t);
   });
 
   $effect(() => {
