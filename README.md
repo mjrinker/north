@@ -2,7 +2,7 @@
 
 North is a habit tracker built around a simple idea: you become who you want to be through small things done consistently. It's an installable, offline-first web app with an optional account for syncing across devices.
 
-**Live:** [north-mu.vercel.app](https://north-mu.vercel.app)
+**Live:** [north-mjrinker.vercel.app](https://north-mjrinker.vercel.app)
 
 <p>
   <img src="docs/screenshots/today-light.png" width="200" alt="Today screen, light mode" />
@@ -110,4 +110,4 @@ Useful scripts: `npm run check` (svelte-check type checking), `npm run build`, `
 
 ## API
 
-The full GraphQL reference, with copy-paste examples in curl, Python and JavaScript, is built into the app at [`/api-docs`](https://north-mu.vercel.app/api-docs). Create an API key in Settings and send it in the `x-api-key` header.
+The full GraphQL reference, with copy-paste examples in curl, Python and JavaScript, is built into the app at [`/api-docs`](https://north-mjrinker.vercel.app/api-docs). Create an API key in Settings and send it in the `x-api-key` header.
