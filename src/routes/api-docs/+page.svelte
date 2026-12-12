@@ -1109,6 +1109,17 @@ setRoles(userId: ID!, roles: [String!]!): Boolean!`,
     own account data — treat it like a password.
   </p>
 
+  <h2 class="section-title">Opening a habit from a link</h2>
+  <p class="intro">
+    Links can open a habit on the Today screen, which is handy from iOS Shortcuts or a bookmark. Add
+    <code>habit</code> with the habit’s ID (either form) or its name, and optionally <code>timer</code> to
+    run a timer action on a timed habit: <code>start</code>, <code>pause</code>, <code>resume</code>,
+    <code>stop</code> (stops and logs the time) or <code>reset</code> (clears the timer and the day’s time).
+  </p>
+  <pre class="gql"><code>/today?habit=Morning%20Read
+/today?habit=Morning%20Read&amp;timer=start
+/today?habit=SGFiaXQ6MjNk…&amp;timer=stop</code></pre>
+
   <h2 class="section-title">Global IDs</h2>
   <p class="intro">
     Every <code>id</code>, and every reference such as <code>habitId</code>, <code>userId</code> and

@@ -15,7 +15,10 @@
   import { notesStore } from '../../stores/notes';
   import { getLocalDateString } from '../../lib/dates';
   import { showCreateHabit } from '../../stores/createHabit';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { page } from '$app/state';
+  import { replaceState } from '$app/navigation';
+  import { findHabit, parseTimerAction, type TimerAction } from '../../lib/habitLink';
   import { isHabitPaused, isHabitActive, isHabitHidden, resumeHabit, expiredPausedHabits, pauseLabel, sortHabitsForMode, loadSortMode } from '../../lib/habitUtils';
 
   let today = getLocalDateString();
@@ -485,6 +488,38 @@
     }));
   }
   let editingHabit = $state<Habit | null>(null);
+  // Set when the sheet was opened from a ?timer= link; run once on open.
+  let editingTimerAction = $state<TimerAction | null>(null);
+  // Bumped per link so the same habit's sheet reopens (and acts) again.
+  let editingKey = $state(0);
+
+  // ?habit=<id or name>[&timer=start|stop|pause|resume|reset] opens that habit's
+  // sheet (and runs the timer action). Waits for habits to load, since a link
+  // can arrive before they have; the params are then removed from the address
+  // so a reload doesn't repeat the action.
+  let handledLink = '';
+  $effect(() => {
+    const ref = page.url.searchParams.get('habit');
+    if (!ref || page.url.href === handledLink) return;
+    const habit = findHabit(allHabits, ref);
+    if (!habit) return;
+    handledLink = page.url.href;
+    const action = parseTimerAction(page.url.searchParams.get('timer'));
+    const url = new URL(page.url);
+    url.searchParams.delete('habit');
+    url.searchParams.delete('timer');
+    untrack(() => {
+      swipedActionsId = null;
+      swipedHandleId = null;
+      editingTimerAction = action;
+      editingHabit = habit;
+      editingKey++;
+    });
+    // The router may still be starting up on a fresh load; tidy the address after.
+    setTimeout(() => {
+      try { replaceState(url, page.state); } catch { history.replaceState(history.state, '', url); }
+    }, 0);
+  });
   let notesHabitId = $state<string | null>(null);
   let depPopover = $state<DepPopoverState | null>(null);
 
@@ -561,6 +596,7 @@
   function openEdit(habit: Habit) {
     swipedActionsId = null;
     swipedHandleId = null;
+    editingTimerAction = null;
     editingHabit = habit;
   }
 
@@ -882,7 +918,9 @@
 {/if}
 
 {#if editingHabit}
-  <HabitEditModal habit={editingHabit} allHabits={habits} onClose={() => editingHabit = null} />
+  {#key editingKey}
+    <HabitEditModal habit={editingHabit} allHabits={habits} timerAction={editingTimerAction} onClose={() => { editingHabit = null; editingTimerAction = null; }} />
+  {/key}
 {/if}
 
 {#if notesHabitId}

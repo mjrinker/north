@@ -13,15 +13,46 @@
   import { fireHabitStart } from '../services/webhooks';
   import ProgressRing from './ProgressRing.svelte';
   import { habitColorVars } from '../lib/color';
+  import type { TimerAction } from '../lib/habitLink';
 
-  let { habit, date = getLocalDateString() }: { habit: Habit; date?: string } = $props();
+  let { habit, date = getLocalDateString(), timerAction = null }: { habit: Habit; date?: string; timerAction?: TimerAction | null } = $props();
 
   let entryValue = $state(0);
 
   onMount(async () => {
     const e = await getEntry(habit.id, date);
     entryValue = e?.value ?? 0;
+    // Runs after the saved value is loaded, so "start" continues from it.
+    if (timerAction && habit.type === 'duration') await runTimerAction(timerAction);
   });
+
+  // Timer actions from a link (?timer=…). Lenient where it's harmless: "start"
+  // on a paused timer resumes it, "resume" on a stopped one starts it.
+  async function runTimerAction(action: TimerAction) {
+    // The page may have been closed since the timer started: bring the elapsed
+    // time up to now first, so "pause"/"stop" count the whole session.
+    const cur = allTimerStates[habit.id];
+    if (cur?.running && !cur.paused && cur.startedAt > 0) {
+      setTimerState(habit.id, { ...cur, elapsed: cur.pausedElapsed + Math.floor((Date.now() - cur.startedAt) / 1000) });
+    }
+    const t = allTimerStates[habit.id] ?? defaultTimer;
+    switch (action) {
+      case 'start':
+      case 'resume':
+        if (!t.running) startTimer();
+        else if (t.paused) resumeTimer();
+        break;
+      case 'pause':
+        if (t.running && !t.paused) pauseTimer();
+        break;
+      case 'stop':
+        if (t.running) doneTimer();
+        break;
+      case 'reset':
+        await resetValue();
+        break;
+    }
+  }
 
   let isBreak = $derived(habit.metadata?.category === 'break');
   let unitLabel = $derived(habit.unit ? pluralizeUnit(habit.unit, Math.round(entryValue)) : '');

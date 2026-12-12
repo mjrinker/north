@@ -13,16 +13,20 @@
   import HabitShortcutSection from './HabitShortcutSection.svelte';
   import DurationField from './DurationField.svelte';
   import HabitLogTab from './HabitLogTab.svelte';
+  import type { TimerAction } from '../lib/habitLink';
   import Icon from '@iconify/svelte';
   import { appSettings } from '../lib/settings';
 
   let {
     habit,
     allHabits = [] as Habit[],
+    timerAction = null,
     onClose
   }: {
     habit: Habit;
     allHabits: Habit[];
+    /** Timer action to run once when the sheet opens (from a ?timer= link). */
+    timerAction?: TimerAction | null;
     onClose: () => void;
   } = $props();
 
@@ -131,7 +135,7 @@
   </div>
 
   {#if tab === 'log'}
-    <HabitLogTab {habit} />
+    <HabitLogTab {habit} {timerAction} />
   {:else}
   <div class="habit-form">
     <div class="field">

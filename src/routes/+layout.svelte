@@ -47,7 +47,10 @@
     if (!launched && currentPath && settings.launchScreen && currentPath !== settings.launchScreen) {
       if (currentPath === '/') {
         launched = true;
-        goto(settings.launchScreen, { replaceState: true });
+        // Keep any query (e.g. a ?habit= link); habit links always land on Today.
+        const search = $page.url.search;
+        const target = new URLSearchParams(search).has('habit') ? '/today' : settings.launchScreen;
+        goto(target + search, { replaceState: true });
       }
     }
   });
