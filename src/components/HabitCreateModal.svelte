@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Habit, DependsOn, HabitCategory, HabitWebhooks, HabitShortcuts } from '../types';
+  import type { Habit, DependsOn, HabitCategory, HabitWebhooks, HabitShortcuts, TimerSounds } from '../types';
   import { addHabit, setLinkedHabits } from '../stores/habits';
   import Modal from './Modal.svelte';
   import TagInput from './TagInput.svelte';
@@ -10,6 +10,7 @@
   import HabitIconPicker from './HabitIconPicker.svelte';
   import HabitWebhookSection from './HabitWebhookSection.svelte';
   import HabitShortcutSection from './HabitShortcutSection.svelte';
+  import TimerSoundsSection from './TimerSoundsSection.svelte';
   import DurationField from './DurationField.svelte';
   import Icon from '@iconify/svelte';
   import { appSettings } from '../lib/settings';
@@ -40,6 +41,7 @@
   let existingTags = $derived(Array.from(new Set(habits.flatMap(h => h.tags ?? []))));
 
   let category = $state<HabitCategory>('build');
+  let timerSounds = $state<TimerSounds>({});
   let errorMsg = $state('');
   let color = $state('');
   let icon = $state('');
@@ -109,6 +111,7 @@
       },
       metadata: {
         category,
+        timerSounds: type === 'duration' && Object.keys(timerSounds).length ? timerSounds : undefined,
         color: color || undefined,
         icon: icon || undefined,
         emoji: emoji || undefined,
@@ -243,6 +246,10 @@
       <span class="field-label">Tags</span>
       <TagInput bind:tags={habitTags} allTags={existingTags} />
     </div>
+
+    {#if type === 'duration'}
+      <TimerSoundsSection bind:sounds={timerSounds} {standard} target={target ?? null} {category} />
+    {/if}
 
     <div class="advanced">
       <button type="button" class="advanced-toggle" onclick={() => advancedOpen = !advancedOpen} aria-expanded={advancedOpen}>

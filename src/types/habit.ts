@@ -87,4 +87,14 @@ export interface HabitMetadata {
 	// (older entries are bare numbers; newer ones can carry a label)
 	quickSteps?: (number | { value: number; label?: string })[];
 	externalIds?: Record<string, string>;
+	// Duration habits: sounds the running timer plays (see lib/timerSounds.ts)
+	timerSounds?: TimerSounds;
+}
+
+// Sound ids are built-in ('alarm', 'ding', …) or 'custom:<uuid>'; unset = off.
+export interface TimerSounds {
+	standard?: string;
+	target?: string;
+	beforeStandard?: { sound?: string; seconds: number };
+	beforeTarget?: { sound?: string; seconds: number };
 }

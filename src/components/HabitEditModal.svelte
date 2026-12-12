@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Habit, HabitCategory, HabitWebhooks, HabitShortcuts } from '../types';
+  import type { Habit, HabitCategory, HabitWebhooks, HabitShortcuts, TimerSounds } from '../types';
   import { updateHabit, setLinkedHabits } from '../stores/habits';
   import { isHabitPaused } from '../lib/habitUtils';
   import Modal from './Modal.svelte';
@@ -11,6 +11,7 @@
   import HabitIconPicker from './HabitIconPicker.svelte';
   import HabitWebhookSection from './HabitWebhookSection.svelte';
   import HabitShortcutSection from './HabitShortcutSection.svelte';
+  import TimerSoundsSection from './TimerSoundsSection.svelte';
   import DurationField from './DurationField.svelte';
   import HabitLogTab from './HabitLogTab.svelte';
   import type { TimerAction } from '../lib/habitLink';
@@ -57,6 +58,7 @@
   let linkCandidates = $derived(allHabits.filter(h => h.id !== habit.id && h.type === type && h.status !== 'deleted'));
 
   let category = $state<HabitCategory>(habit.metadata?.category ?? 'build');
+  let timerSounds = $state<TimerSounds>({ ...(habit.metadata?.timerSounds ?? {}) });
   let color = $state(habit.metadata?.color ?? '');
   let icon = $state(habit.metadata?.icon ?? '');
   let emoji = $state(habit.metadata?.emoji ?? '');
@@ -104,6 +106,7 @@
       metadata: {
         ...habit.metadata,
         hidden: hidden || undefined,
+        timerSounds: type === 'duration' && Object.keys(timerSounds).length ? timerSounds : undefined,
         category,
         color: color || undefined,
         icon: icon || undefined,
@@ -271,6 +274,10 @@
       </label>
     </div>
     <p class="section-footnote">Hidden habits keep running but stay off Today until you choose “Show hidden”.</p>
+
+    {#if type === 'duration'}
+      <TimerSoundsSection bind:sounds={timerSounds} {standard} target={target ?? null} {category} />
+    {/if}
 
     <div class="advanced">
       <button type="button" class="advanced-toggle" onclick={() => advancedOpen = !advancedOpen} aria-expanded={advancedOpen}>
