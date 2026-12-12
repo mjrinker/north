@@ -11,8 +11,7 @@
   import { goto } from '$app/navigation';
   import ErrorBoundary from '../components/ErrorBoundary.svelte';
   import Icon from '@iconify/svelte';
-  import { iconDataUrl } from '../lib/icon';
-  import { applyAppIcon, captureInstallPrompt } from '../lib/appIcon';
+  import { applyAppIcon, captureInstallPrompt, iconTheme } from '../lib/appIcon';
   import { initTimerSounds } from '../lib/timerSounds';
   import { initTimerWakeLock } from '../lib/wakeLock';
   import { initTimerPush } from '../lib/push';
@@ -33,10 +32,23 @@
   initTimerSounds();
   initTimerWakeLock();
   initTimerPush();
+  // 'system' and 'adaptive' themes change without a settings change.
+  let modeTick = $state(0);
   $effect(() => {
-    const colors = { mainColor: settings.mainColor, accentColor: settings.accentColor };
-    const t = setTimeout(() => void applyAppIcon(colors).catch(e => console.error('app icon update failed:', e)), 300);
-    return () => clearTimeout(t);
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const bump = () => modeTick++;
+    mq.addEventListener('change', bump);
+    const hourly = setInterval(bump, 5 * 60 * 1000);
+    return () => { mq.removeEventListener('change', bump); clearInterval(hourly); };
+  });
+  let icon = $derived.by(() => {
+    void modeTick;
+    return iconTheme(settings);
+  });
+  $effect(() => {
+    const t = icon;
+    const timer = setTimeout(() => void applyAppIcon(t).catch(e => console.error('app icon update failed:', e)), 300);
+    return () => clearTimeout(timer);
   });
 
   $effect(() => {
@@ -74,10 +86,6 @@
   // Account pages (accountability, admin, settings) all live under the last tab.
   let accountActive = $derived(isActive('/settings') || isActive('/accountability') || isActive('/admin') || isActive('/api-docs') || isActive('/tags') || isActive('/identities'));
 </script>
-
-<svelte:head>
-  <link rel="icon" type="image/svg+xml" href={iconDataUrl(settings.mainColor || '#1c1b1a', settings.accentColor || '#2b62c9')} />
-</svelte:head>
 
 <ErrorBoundary>
   <main class="page-content">

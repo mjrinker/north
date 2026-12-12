@@ -7,15 +7,19 @@
 // Chrome use). "Update app icon" in Settings then walks the user through
 // re-adding the app so the new icon is picked up.
 import { writable } from 'svelte/store';
-import { generateIconSvg } from './icon';
+import { generateIconSvg, type IconTheme } from './icon';
 import type { AppSettings } from './settings';
+import { resolveThemeMode } from '../stores/theme';
 
-// Same defaults the tab icon uses when no colors are chosen.
-const DEFAULT_MAIN = '#1c1b1a';
-const DEFAULT_ACCENT = '#2b62c9';
-
-export function iconColors(s: Pick<AppSettings, 'mainColor' | 'accentColor'>): [string, string] {
-  return [s.mainColor || DEFAULT_MAIN, s.accentColor || DEFAULT_ACCENT];
+// The icon follows the app's look right now: its accent hue, its background
+// tint, and light / dark / true-black mode.
+export function iconTheme(s: Pick<AppSettings, 'mainColor' | 'accentColor' | 'themeMode' | 'oled'>): IconTheme {
+  const resolved = resolveThemeMode(s.themeMode);
+  return {
+    mainColor: s.mainColor,
+    accentColor: s.accentColor,
+    mode: resolved === 'dark' ? (s.oled ? 'oled' : 'dark') : 'light',
+  };
 }
 
 function svgDataUrl(svg: string): string {
@@ -52,19 +56,22 @@ function setLink(rel: string, href: string, attrs: Record<string, string> = {}) 
 const STATIC_MANIFEST = '/manifest.json';
 let lastKey = '';
 
-export async function applyAppIcon(s: Pick<AppSettings, 'mainColor' | 'accentColor'>): Promise<void> {
+export async function applyAppIcon(t: IconTheme): Promise<void> {
   if (typeof document === 'undefined') return;
-  const [main, accent] = iconColors(s);
-  const key = main + '|' + accent;
+  const key = `${t.mainColor ?? ''}|${t.accentColor ?? ''}|${t.mode}`;
   if (key === lastKey) return;
   lastKey = key;
-  const svg = generateIconSvg(main, accent);
+  const svg = generateIconSvg(t);
+
+  // Tab icon. Set here rather than in <svelte:head>: hydration keeps the
+  // server-rendered href, which only knows the default look.
+  setLink('icon', svgDataUrl(svg), { type: 'image/svg+xml' });
 
   setLink('apple-touch-icon', await rasterize(svg, 180, true), { sizes: '180x180' });
 
-  // Default colors keep the plain static manifest, so installs without a
-  // custom theme are exactly as before.
-  if (!s.mainColor && !s.accentColor) {
+  // The default look (light, no custom colors) is what the static manifest's
+  // icons show, so it keeps the plain static manifest.
+  if (!t.mainColor && !t.accentColor && t.mode === 'light') {
     setLink('manifest', STATIC_MANIFEST);
     return;
   }

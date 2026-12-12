@@ -7,7 +7,7 @@
   import LogoutConfirmModal from '../../components/LogoutConfirmModal.svelte'
   import AppIconModal from '../../components/AppIconModal.svelte'
   import { iconDataUrl } from '../../lib/icon'
-  import { iconColors } from '../../lib/appIcon'
+  import { iconTheme } from '../../lib/appIcon'
   import { resolveThemeMode } from '../../stores/theme'
   import { habitsStore } from '../../stores/habits'
   import { pauseAllHabits, resumeAllHabits } from '../../lib/habitUtils'
@@ -305,7 +305,7 @@
     </div>
     <button class="row link" onclick={() => showAppIcon = true}>
       <span class="row-label">App icon</span>
-      <img class="app-icon-preview" src={iconDataUrl(...iconColors(s))} alt="" width="28" height="28" />
+      <img class="app-icon-preview" src={iconDataUrl(iconTheme(s))} alt="" width="28" height="28" />
       <Icon icon="mdi:chevron-right" class="chev" />
     </button>
   </div>

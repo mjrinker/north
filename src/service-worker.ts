@@ -41,8 +41,7 @@ sw.addEventListener('push', event => {
         tag: data.tag || undefined,
         renotify: !!data.tag,
         silent: onScreen,
-        icon: '/icon.svg',
-        badge: '/icon.svg',
+        icon: '/icon-192.png',
         data: { url: data.url || '/today' },
       };
       await sw.registration.showNotification(data.title || 'North', options);

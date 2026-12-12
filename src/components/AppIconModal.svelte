@@ -2,13 +2,13 @@
   import Modal from './Modal.svelte';
   import { appSettings } from '../lib/settings';
   import { iconDataUrl } from '../lib/icon';
-  import { iconColors, installPrompt, isIOS, isStandalone } from '../lib/appIcon';
+  import { iconTheme, installPrompt, isIOS, isStandalone } from '../lib/appIcon';
   import { user } from '../stores/auth';
   import { copyToClipboard } from '../lib/apiKeys';
 
   let { onClose }: { onClose: () => void } = $props();
 
-  let preview = $derived(iconDataUrl(...iconColors($appSettings)));
+  let preview = $derived(iconDataUrl(iconTheme($appSettings)));
   const standalone = isStandalone();
   const ios = isIOS();
   const appUrl = typeof location !== 'undefined' ? location.origin : '';
