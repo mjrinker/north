@@ -13,6 +13,8 @@ export interface AppSettings {
   launchScreen: LaunchScreen;
   // Day weekly cycles begin on: 0 = Sunday … 6 = Saturday.
   startOfWeek: number;
+  // Keep the screen on while a habit timer runs (this device only).
+  keepAwake: boolean;
   habitOrder: string[];
 }
 
@@ -26,6 +28,7 @@ export const defaultSettings: AppSettings = {
   mainColor: '',
   launchScreen: '/today',
   startOfWeek: 1,
+  keepAwake: true,
   habitOrder: [],
 };
 

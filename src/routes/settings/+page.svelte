@@ -305,6 +305,10 @@
         {/each}
       </select>
     </div>
+    <label class="row">
+      <span class="row-label">Keep screen on while a timer runs</span>
+      <input type="checkbox" class="switch" checked={s.keepAwake} onchange={(e) => update({ keepAwake: (e.target as HTMLInputElement).checked })} />
+    </label>
     <div class="row">
       <span class="row-label">Open the app to</span>
       <select class="inline-select" value={s.launchScreen} onchange={(e) => update({ launchScreen: (e.target as HTMLSelectElement).value as LaunchScreen })} aria-label="Launch screen">
