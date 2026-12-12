@@ -57,24 +57,41 @@ export interface IconTheme {
 const DEFAULT_ACCENT: Record<IconMode, string> = { light: '#2b62c9', dark: '#6b9af2', oled: '#6b9af2' };
 const DEFAULT_BG: Record<IconMode, string> = { light: '#f4f3f1', dark: '#121211', oled: '#000000' };
 
-// Same background the app itself uses for this tint and mode (stores/theme.ts).
+// The background tint chosen in Settings, as is; without one, the app's
+// own background for the mode (light, dark or true black).
 function iconBackground(t: IconTheme): string {
-  if (t.mode === 'oled') return '#000000';
-  const rgb = t.mainColor ? parseColor(t.mainColor) : null;
-  if (!rgb) return DEFAULT_BG[t.mode];
-  const { h, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
-  const sat = Math.round(8 + (1 - l / 100) * 14);
-  return `hsl(${h}, ${sat}%, ${t.mode === 'dark' ? 7 : 95}%)`;
+  if (t.mainColor && parseColor(t.mainColor)) return t.mainColor;
+  return DEFAULT_BG[t.mode];
+}
+
+function luminance(color: string): number {
+  const rgb = parseColor(color);
+  if (!rgb) return 0;
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
 }
 
 // The logo's one-hue gradient, lighter at the lower left and darker at the
-// upper right, in the accent's hue. Lightness is fixed per mode so the mark
-// always stands out from its background, whatever accent is picked.
-function iconGradient(t: IconTheme): [string, string] {
+// upper right, in the accent's hue. Its lightness depends on how light the
+// background is (a tint can be light or dark in either mode), so the mark
+// always stands out.
+function iconGradient(t: IconTheme, bg: string): [string, string] {
   const rgb = parseColor(t.accentColor || DEFAULT_ACCENT[t.mode]) || parseColor(DEFAULT_ACCENT[t.mode])!;
   const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
   const sat = Math.min(s, 85);
-  const [light, dark] = t.mode === 'light' ? [54, 24] : [64, 34];
+  // Light backgrounds get a deep gradient, dark ones a bright one, and both
+  // ends keep a clear step from the background even when the tint shares
+  // the accent's hue.
+  const bgRgb = parseColor(bg);
+  const bgL = bgRgb ? rgbToHsl(bgRgb.r, bgRgb.g, bgRgb.b).l : 50;
+  let light: number, dark: number;
+  if (luminance(bg) > 0.2) {
+    light = Math.max(Math.min(54, bgL - 24), 30);
+    dark = Math.max(light - 30, 8);
+  } else {
+    dark = Math.min(Math.max(34, bgL + 20), 70);
+    light = Math.min(dark + 30, 90);
+  }
   return [`hsl(${h}, ${sat}%, ${light}%)`, `hsl(${h}, ${Math.min(sat + 10, 90)}%, ${dark}%)`];
 }
 
@@ -101,7 +118,7 @@ function outlinePoints(): [string, string] {
 
 export function generateIconSvg(t: IconTheme): string {
   const bg = iconBackground(t);
-  const [from, to] = iconGradient(t);
+  const [from, to] = iconGradient(t, bg);
   const [lower, upper] = outlinePoints();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <rect width="256" height="256" rx="56" fill="${bg}"/>
