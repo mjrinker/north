@@ -4,14 +4,27 @@ import { createStore } from '../lib/storeFactory';
 import { pushRecord, removeRecord } from '../services/sync';
 import { get } from 'svelte/store';
 
+// Deep copy into plain data. Form state can hand us Svelte $state proxies
+// (tags, webhooks, shortcuts, quick steps…), which IndexedDB can't store
+// ("could not be cloned"), so the save would fail and the habit vanish on
+// reload. Dates are kept as Dates.
+function toPlain<T>(v: T): T {
+  if (v instanceof Date) return new Date(v.getTime()) as T;
+  if (Array.isArray(v)) return v.map(toPlain) as T;
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v)) out[k] = toPlain(val);
+    return out as T;
+  }
+  return v;
+}
+
 function cloneHabit(h: Habit): Habit {
+  const c = toPlain(h);
   return {
-    ...h,
-    tags: [...h.tags],
-    schedule: { ...h.schedule, startDate: new Date(h.schedule.startDate) },
-    metadata: { ...h.metadata },
-    dependsOn: h.dependsOn ? { habitIds: [...h.dependsOn.habitIds], mode: h.dependsOn.mode } : undefined,
-    linkedHabitIds: h.linkedHabitIds ? [...h.linkedHabitIds] : undefined,
+    ...c,
+    tags: c.tags ?? [],
+    schedule: { ...c.schedule, startDate: new Date(h.schedule.startDate) },
     createdAt: new Date(h.createdAt),
     updatedAt: new Date(h.updatedAt),
   };
@@ -20,8 +33,9 @@ function cloneHabit(h: Habit): Habit {
 export const habitsStore = createStore<Habit>(getAllHabits, saveHabit, deleteHabitFromDB);
 
 export function addHabit(habit: Habit) {
-  habitsStore.add(cloneHabit(habit));
-  pushRecord('habits', habit.id, habit);
+  const cloned = cloneHabit(habit);
+  habitsStore.add(cloned);
+  pushRecord('habits', cloned.id, cloned);
 }
 
 export function updateHabit(habit: Habit) {
