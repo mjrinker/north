@@ -17,6 +17,7 @@
   import { userRoles } from '../../stores/roles'
   import { userHasPermission } from '../../lib/featureFlags'
   import Icon from '@iconify/svelte'
+  import { pushStatus, enablePush, disablePush } from '../../lib/push'
 
   let roles = $state<string[]>([])
   userRoles.subscribe(v => roles = v)
@@ -50,6 +51,36 @@
   }
 
   let s = $state<AppSettings>(get(appSettings))
+
+  let push = $state(get(pushStatus))
+  $effect(() => pushStatus.subscribe(v => push = v))
+  let pushBusy = $state(false)
+  let pushMsg = $state('')
+
+  async function togglePush(e: Event) {
+    const input = e.target as HTMLInputElement
+    const on = input.checked
+    pushBusy = true
+    pushMsg = ''
+    try {
+      if (on) await enablePush()
+      else await disablePush()
+    } catch (err) {
+      pushMsg = (err as Error).message || 'Something went wrong.'
+    } finally {
+      pushBusy = false
+      input.checked = get(pushStatus) === 'on'
+    }
+  }
+
+  let pushNote = $derived(
+    pushMsg ||
+    (push === 'needs-install' ? 'To get notifications on iPhone or iPad, add North to your Home Screen (Share → Add to Home Screen) and turn this on from there.'
+      : push === 'unsupported' ? 'This browser can’t show notifications.'
+      : push === 'denied' ? 'Notifications are blocked for North. Allow them in your browser or system settings, then turn this on.'
+      : !currentUser ? 'Sign in to get timer notifications.'
+      : 'Timer sounds also arrive as notifications when North is in the background or your phone is locked. They can be a few seconds late and use your device’s notification sound.')
+  )
 
   $effect(() => {
     const unsub = appSettings.subscribe(v => s = v)
@@ -320,6 +351,15 @@
     </div>
   </div>
   <p class="section-footnote">Anything you log before this time counts toward the previous day.</p>
+
+  <h2 class="section-label">Notifications</h2>
+  <div class="group">
+    <label class="row">
+      <span class="row-label">Timer sounds in the background</span>
+      <input type="checkbox" class="switch" checked={push === 'on'} disabled={pushBusy || !currentUser || push === 'needs-install' || push === 'unsupported'} onchange={togglePush} />
+    </label>
+  </div>
+  <p class="section-footnote">{pushNote}</p>
 
   <h2 class="section-label">Pause everything</h2>
   <div class="group">

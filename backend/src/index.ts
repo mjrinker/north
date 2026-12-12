@@ -6,6 +6,7 @@ import type { GraphQLContext } from './context.js';
 import { schema } from './schema.js';
 import { buildContext } from './context.js';
 import { getDb } from './db.js';
+import { cronAuthorized, sendDuePushes } from './push.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -42,6 +43,17 @@ app.get('/health', (c) => {
     db = 'misconfigured';
   }
   return c.json({ ok: true, db, ts: Date.now() });
+});
+
+// Sends timer alerts that are due. Hit by a pg_cron job every few seconds.
+app.all('/cron/push', async (c) => {
+  if (!cronAuthorized(c.req.header('authorization'))) return c.json({ ok: false, error: 'unauthorized' }, 401);
+  try {
+    const result = await sendDuePushes(getDb());
+    return c.json({ ok: true, ...result });
+  } catch (e) {
+    return c.json({ ok: false, error: (e as Error).message }, 500);
+  }
 });
 
 app.use('/graphql', cors({

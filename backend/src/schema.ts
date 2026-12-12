@@ -7,6 +7,7 @@ import { entryResolvers } from './resolvers/entries.js';
 import { noteResolvers } from './resolvers/notes.js';
 import { identityResolvers } from './resolvers/identities.js';
 import { settingsResolvers } from './resolvers/settings.js';
+import { pushResolvers } from './resolvers/push.js';
 import { userResolvers } from './resolvers/users.js';
 import { logResolvers } from './resolvers/logs.js';
 import { apiKeyResolvers } from './resolvers/apiKeys.js';
@@ -162,6 +163,25 @@ export const schema = createSchema<GraphQLContext>({
       launchScreen: String
       startOfWeek: Int        # 0 = Sunday … 6 = Saturday
       updatedAt: DateTime
+    }
+
+    type PushConfig {
+      vapidPublicKey: String   # null when the server has no VAPID keys
+    }
+
+    input PushSubscriptionInput {
+      endpoint: String!
+      p256dh: String!
+      auth: String!
+      userAgent: String
+    }
+
+    input TimerAlertInput {
+      delaySeconds: Float!     # seconds from now
+      title: String!
+      body: String
+      tag: String
+      url: String              # app path opened when the notification is tapped
     }
 
     type ApiKey {
@@ -340,6 +360,7 @@ input AddNoteInput {
       identities: [Identity!]!
       identitiesConnection(first: Int, after: String, offset: Int, limit: Int): IdentityConnection!
       settings: UserSettings
+      pushConfig: PushConfig!
       myApiKeys: [ApiKey!]!
       apiKeys(userId: String): [ApiKey!]!
       accountabilityInvitations: [AccountabilityInvitation!]!
@@ -370,6 +391,10 @@ input AddNoteInput {
       upsertIdentity(id: ID!, name: String!, description: String, goals: [String!]): Identity!
       deleteIdentity(id: ID!): Boolean!
       upsertSettings(input: UpsertSettingsInput!): UserSettings!
+      savePushSubscription(input: PushSubscriptionInput!): Boolean!
+      deletePushSubscription(endpoint: String!): Boolean!
+      scheduleTimerAlerts(habitId: ID!, endpoint: String!, alerts: [TimerAlertInput!]!): Boolean!
+      cancelTimerAlerts(habitId: ID!): Boolean!
       createMyApiKey(name: String): ApiKey!
       revokeMyApiKey(id: ID!): Boolean!
       createApiKey(userId: ID!, name: String): ApiKey!
@@ -392,6 +417,7 @@ input AddNoteInput {
     noteResolvers,
     identityResolvers,
     settingsResolvers,
+    pushResolvers,
     userResolvers,
     logResolvers,
     apiKeyResolvers,
