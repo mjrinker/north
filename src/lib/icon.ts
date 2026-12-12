@@ -45,23 +45,18 @@ function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: n
   return { h: Math.round(h$ * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
-export type IconMode = 'light' | 'dark' | 'oled';
-
+// The icon follows the two colors picked in Settings, whatever the
+// light/dark mode: the background tint and the accent.
 export interface IconTheme {
-  mainColor?: string;   // background tint ('' = the app's default neutral)
+  mainColor?: string;   // background tint ('' = none)
   accentColor?: string; // logo hue ('' = the app's default accent)
-  mode: IconMode;
 }
 
-// The app's default accent in each mode (app.css).
-const DEFAULT_ACCENT: Record<IconMode, string> = { light: '#2b62c9', dark: '#6b9af2', oled: '#6b9af2' };
-const DEFAULT_BG: Record<IconMode, string> = { light: '#f4f3f1', dark: '#121211', oled: '#000000' };
+const DEFAULT_ACCENT = '#2b62c9';
+const DEFAULT_BG = '#14161a'; // the logo's own background, when no tint is set
 
-// The background tint chosen in Settings, as is; without one, the app's
-// own background for the mode (light, dark or true black).
 function iconBackground(t: IconTheme): string {
-  if (t.mainColor && parseColor(t.mainColor)) return t.mainColor;
-  return DEFAULT_BG[t.mode];
+  return t.mainColor && parseColor(t.mainColor) ? t.mainColor : DEFAULT_BG;
 }
 
 function luminance(color: string): number {
@@ -73,10 +68,10 @@ function luminance(color: string): number {
 
 // The logo's one-hue gradient, lighter at the lower left and darker at the
 // upper right, in the accent's hue. Its lightness depends on how light the
-// background is (a tint can be light or dark in either mode), so the mark
+// background tint is, so the mark
 // always stands out.
 function iconGradient(t: IconTheme, bg: string): [string, string] {
-  const rgb = parseColor(t.accentColor || DEFAULT_ACCENT[t.mode]) || parseColor(DEFAULT_ACCENT[t.mode])!;
+  const rgb = parseColor(t.accentColor || DEFAULT_ACCENT) || parseColor(DEFAULT_ACCENT)!;
   const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
   const sat = Math.min(s, 85);
   // Light backgrounds get a deep gradient, dark ones a bright one, and both

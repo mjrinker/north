@@ -32,19 +32,7 @@
   initTimerSounds();
   initTimerWakeLock();
   initTimerPush();
-  // 'system' and 'adaptive' themes change without a settings change.
-  let modeTick = $state(0);
-  $effect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const bump = () => modeTick++;
-    mq.addEventListener('change', bump);
-    const hourly = setInterval(bump, 5 * 60 * 1000);
-    return () => { mq.removeEventListener('change', bump); clearInterval(hourly); };
-  });
-  let icon = $derived.by(() => {
-    void modeTick;
-    return iconTheme(settings);
-  });
+  let icon = $derived(iconTheme(settings));
   $effect(() => {
     const t = icon;
     const timer = setTimeout(() => void applyAppIcon(t).catch(e => console.error('app icon update failed:', e)), 300);

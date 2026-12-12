@@ -9,17 +9,9 @@
 import { writable } from 'svelte/store';
 import { generateIconSvg, type IconTheme } from './icon';
 import type { AppSettings } from './settings';
-import { resolveThemeMode } from '../stores/theme';
 
-// The icon follows the app's look right now: its accent hue, its background
-// tint, and light / dark / true-black mode.
-export function iconTheme(s: Pick<AppSettings, 'mainColor' | 'accentColor' | 'themeMode' | 'oled'>): IconTheme {
-  const resolved = resolveThemeMode(s.themeMode);
-  return {
-    mainColor: s.mainColor,
-    accentColor: s.accentColor,
-    mode: resolved === 'dark' ? (s.oled ? 'oled' : 'dark') : 'light',
-  };
+export function iconTheme(s: Pick<AppSettings, 'mainColor' | 'accentColor'>): IconTheme {
+  return { mainColor: s.mainColor, accentColor: s.accentColor };
 }
 
 function svgDataUrl(svg: string): string {
@@ -58,7 +50,7 @@ let lastKey = '';
 
 export async function applyAppIcon(t: IconTheme): Promise<void> {
   if (typeof document === 'undefined') return;
-  const key = `${t.mainColor ?? ''}|${t.accentColor ?? ''}|${t.mode}`;
+  const key = `${t.mainColor ?? ''}|${t.accentColor ?? ''}`;
   if (key === lastKey) return;
   lastKey = key;
   const svg = generateIconSvg(t);
@@ -69,9 +61,9 @@ export async function applyAppIcon(t: IconTheme): Promise<void> {
 
   setLink('apple-touch-icon', await rasterize(svg, 180, true), { sizes: '180x180' });
 
-  // The default look (light, no custom colors) is what the static manifest's
-  // icons show, so it keeps the plain static manifest.
-  if (!t.mainColor && !t.accentColor && t.mode === 'light') {
+  // The default look (no custom colors) is what the static manifest's icons
+  // show, so it keeps the plain static manifest.
+  if (!t.mainColor && !t.accentColor) {
     setLink('manifest', STATIC_MANIFEST);
     return;
   }
