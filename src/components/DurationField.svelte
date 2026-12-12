@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { formatHms, parseHms } from '../lib/duration';
 
   // Edits a numeric value (seconds) as an hh:mm:ss text field. Blur/Enter
@@ -7,6 +7,7 @@
   let { value = $bindable<number | undefined>(0), placeholder = 'mm:ss', id = '', touched = () => {} } = $props();
 
   let text = $state('');
+  let editing = $state(false);
 
   function refreshText() {
     const v = value ?? 0;
@@ -14,6 +15,7 @@
   }
 
   function commit() {
+    editing = false;
     touched();
     const parsed = parseHms(text);
     if (!isNaN(parsed)) value = parsed;
@@ -21,8 +23,11 @@
   }
 
   onMount(refreshText);
+  // Follow the value when it changes from outside (e.g. defaults applied when
+  // the habit type changes), except while the user is typing in the field.
   $effect(() => {
-    if (text === '' && (value ?? 0) > 0) refreshText();
+    const v = value;
+    if (!editing) untrack(() => { if ((v ?? 0) !== (parseHms(text) || 0)) refreshText(); });
   });
 </script>
 
@@ -33,6 +38,7 @@
   {placeholder}
   bind:value={text}
   onkeydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
+  onfocus={() => editing = true}
   onblur={commit}
 />
 
