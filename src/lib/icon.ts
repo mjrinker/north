@@ -55,13 +55,15 @@ export interface IconTheme {
 const DEFAULT_ACCENT = '#2b62c9';
 const DEFAULT_BG = '#14161a'; // the logo's own background, when no tint is set
 
-// Halfway between the background tint and black (a dark tint) or white (a
-// light tint).
+// The background tint pulled most of the way toward black (a dark tint) or
+// white (a light tint): TINT_SHARE of the tint remains.
+const TINT_SHARE = 0.3;
+
 function iconBackground(t: IconTheme): string {
   const rgb = t.mainColor ? parseColor(t.mainColor) : null;
   if (!rgb) return DEFAULT_BG;
   const toward = luminance(t.mainColor!) > 0.179 ? 1 : 0;
-  const mix = (c: number) => Math.round(((c + toward) / 2) * 255).toString(16).padStart(2, '0');
+  const mix = (c: number) => Math.round((c * TINT_SHARE + toward * (1 - TINT_SHARE)) * 255).toString(16).padStart(2, '0');
   return `#${mix(rgb.r)}${mix(rgb.g)}${mix(rgb.b)}`;
 }
 
