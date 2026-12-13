@@ -508,6 +508,7 @@
     const url = new URL(page.url);
     url.searchParams.delete('habit');
     url.searchParams.delete('timer');
+    url.searchParams.delete('link');
     untrack(() => {
       swipedActionsId = null;
       swipedHandleId = null;

@@ -1119,6 +1119,18 @@ setRoles(userId: ID!, roles: [String!]!): Boolean!`,
   <pre class="gql"><code>/today?habit=Morning%20Read
 /today?habit=Morning%20Read&amp;timer=start
 /today?habit=SGFiaXQ6MjNk…&amp;timer=stop</code></pre>
+  <p class="intro">
+    <strong>Opening the installed app (iOS).</strong> A Home Screen app opened with a
+    <code>webapp://</code> link starts on its first screen: iOS drops the link’s path and query, so
+    <code>habit</code> and <code>timer</code> never arrive. Instead, queue the link with the API, then open the
+    app: it picks the link up as it comes to the front. In Shortcuts, add <em>Get Contents of URL</em> (POST to
+    the GraphQL URL with your <code>x-api-key</code> header and the JSON body below), then <em>Open URLs</em> with
+    <code>webapp://north-mjrinker.vercel.app</code>. A queued link expires after two minutes, and only the
+    latest one is kept.
+  </p>
+  <pre class="gql"><code>mutation {'{'}
+  queueAppLink(habit: "Morning Read", timer: "start")
+{'}'}</code></pre>
 
   <h2 class="section-title">Global IDs</h2>
   <p class="intro">

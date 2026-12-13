@@ -15,6 +15,7 @@
   import { initTimerSounds } from '../lib/timerSounds';
   import { initTimerWakeLock } from '../lib/wakeLock';
   import { initTimerPush } from '../lib/push';
+  import { initAppLinks } from '../lib/appLink';
   let { children }: { children: any } = $props();
   let currentUser = $state<any>(null);
 
@@ -32,6 +33,7 @@
   initTimerSounds();
   initTimerWakeLock();
   initTimerPush();
+  initAppLinks();
   let icon = $derived(iconTheme(settings));
   $effect(() => {
     const t = icon;

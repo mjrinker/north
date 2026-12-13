@@ -8,6 +8,7 @@ import { noteResolvers } from './resolvers/notes.js';
 import { identityResolvers } from './resolvers/identities.js';
 import { settingsResolvers } from './resolvers/settings.js';
 import { pushResolvers } from './resolvers/push.js';
+import { appLinkResolvers } from './resolvers/appLinks.js';
 import { userResolvers } from './resolvers/users.js';
 import { logResolvers } from './resolvers/logs.js';
 import { apiKeyResolvers } from './resolvers/apiKeys.js';
@@ -163,6 +164,11 @@ export const schema = createSchema<GraphQLContext>({
       launchScreen: String
       startOfWeek: Int        # 0 = Sunday … 6 = Saturday
       updatedAt: DateTime
+    }
+
+    type AppLink {
+      habit: String!          # habit ID (either form) or name
+      timer: String           # start | stop | pause | resume | reset
     }
 
     type PushConfig {
@@ -395,6 +401,8 @@ input AddNoteInput {
       deletePushSubscription(endpoint: String!): Boolean!
       scheduleTimerAlerts(habitId: ID!, endpoint: String!, alerts: [TimerAlertInput!]!): Boolean!
       cancelTimerAlerts(habitId: ID!): Boolean!
+      queueAppLink(habit: String!, timer: String): Boolean!
+      takeAppLink: AppLink
       createMyApiKey(name: String): ApiKey!
       revokeMyApiKey(id: ID!): Boolean!
       createApiKey(userId: ID!, name: String): ApiKey!
@@ -418,6 +426,7 @@ input AddNoteInput {
     identityResolvers,
     settingsResolvers,
     pushResolvers,
+    appLinkResolvers,
     userResolvers,
     logResolvers,
     apiKeyResolvers,
