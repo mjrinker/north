@@ -4,6 +4,7 @@
 //
 // A sound is referenced by id: one of BUILT_IN_SOUNDS, or 'custom:<uuid>'.
 import { openDB, type IDBPDatabase } from 'idb';
+import { writable } from 'svelte/store';
 
 export const BUILT_IN_SOUNDS = [
   { id: 'alarm', label: 'Alarm' },
@@ -23,26 +24,40 @@ const FALLBACK: BuiltInSoundId = 'ding';
 
 let ctx: AudioContext | null = null;
 
+// Whether sound can play right now. Browsers keep audio off until the page
+// has been tapped, so a timer started from a Shortcut or link (no tap) can't
+// play until one happens; the app shows a "turn on sounds" button meanwhile.
+export const audioReady = writable(false);
+
 function audio(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (!ctx) {
+  if (!ctx || ctx.state === 'closed') {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    const c = ctx;
+    c.addEventListener('statechange', () => audioReady.set(c.state === 'running'));
+    audioReady.set(c.state === 'running');
   }
   return ctx;
 }
 
-// Browsers only allow audio after a user gesture. Unlock on the first tap so a
-// sound can play later from a timer, with no tap of its own.
+// Not running covers 'suspended' (never unlocked) and Safari's 'interrupted'
+// (the app went to the background, a call came in), which needs a resume too.
+async function wake(c: AudioContext): Promise<void> {
+  if (c.state !== 'running') await c.resume().catch(() => {});
+}
+
+// Browsers only allow audio after a user gesture. Unlock on every tap until
+// it's running, so a sound can play later from a timer, with no tap of its own.
 let unlockInstalled = false;
 export function installAudioUnlock(): void {
   if (unlockInstalled || typeof window === 'undefined') return;
   unlockInstalled = true;
   const unlock = () => {
     const c = audio();
-    if (!c) return;
-    if (c.state === 'suspended') void c.resume();
+    if (!c || c.state === 'running') return;
+    void wake(c);
     // iOS also wants a sound actually started inside the gesture.
     const buf = c.createBuffer(1, 1, 22050);
     const src = c.createBufferSource();
@@ -50,9 +65,18 @@ export function installAudioUnlock(): void {
     src.connect(c.destination);
     src.start(0);
   };
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) {
+  for (const ev of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown']) {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
   }
+  // Coming back to the app: Safari leaves the audio 'interrupted'. Resuming
+  // without a tap works when the page was unlocked before; otherwise the
+  // next tap does it.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ctx) void wake(ctx);
+  });
+  // Create the context now, so audioReady reflects whether sound is allowed.
+  const c = audio();
+  if (c) void wake(c);
 }
 
 // ---- Synthesis helpers ----
@@ -254,7 +278,7 @@ export async function playSound(id: string | undefined | null): Promise<void> {
   if (!id) return;
   const c = audio();
   if (!c) return;
-  if (c.state === 'suspended') await c.resume().catch(() => {});
+  await wake(c);
   current?.stop();
 
   const out = c.createGain();

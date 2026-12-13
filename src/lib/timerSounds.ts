@@ -2,11 +2,11 @@
 // x seconds before the standard, the standard, x seconds before the target,
 // the target. One watcher for the whole app (the habit row and the log sheet
 // can both show a timer, and must not each play the sound).
-import { get } from 'svelte/store';
+import { get, derived } from 'svelte/store';
 import type { Habit, TimerSounds } from '../types';
 import { timerStates, type AllTimers } from './timerStore';
 import { habitsStore } from '../stores/habits';
-import { playSound, installAudioUnlock } from './sounds';
+import { playSound, installAudioUnlock, audioReady } from './sounds';
 
 type SoundEvent = { key: keyof TimerSounds; at: number; sound: string };
 
@@ -83,3 +83,14 @@ export function initTimerSounds(): void {
     }
   });
 }
+
+// True while a running timer still has a sound to play but the browser hasn't
+// allowed sound yet (it was started without a tap, e.g. from a Shortcut).
+export const soundsBlocked = derived([timerStates, habitsStore, audioReady], ([timers, habits, ready]) => {
+  if (ready) return false;
+  return Object.entries(timers).some(([id, t]) => {
+    if (!t.running || t.paused) return false;
+    const habit = habits.find(h => h.id === id);
+    return !!habit && habit.type === 'duration' && soundEvents(habit).length > 0;
+  });
+});

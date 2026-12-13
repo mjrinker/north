@@ -12,7 +12,7 @@
   import ErrorBoundary from '../components/ErrorBoundary.svelte';
   import Icon from '@iconify/svelte';
   import { applyAppIcon, captureInstallPrompt, iconTheme } from '../lib/appIcon';
-  import { initTimerSounds } from '../lib/timerSounds';
+  import { initTimerSounds, soundsBlocked } from '../lib/timerSounds';
   import { initTimerWakeLock } from '../lib/wakeLock';
   import { initTimerPush } from '../lib/push';
   import { initAppLinks } from '../lib/appLink';
@@ -83,6 +83,14 @@
   </main>
 </ErrorBoundary>
 
+{#if $soundsBlocked}
+  <!-- The tap itself unlocks audio (see lib/sounds.ts); the button just asks for one. -->
+  <button type="button" class="sound-unlock">
+    <Icon icon="mdi:volume-high" />
+    Tap to turn on timer sounds
+  </button>
+{/if}
+
 <nav class="tabbar" aria-label="Primary">
   {#each tabs as tab}
     {@const active = isActive(tab.href)}
@@ -102,6 +110,27 @@
 </nav>
 
 <style>
+  .sound-unlock {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-3));
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+    cursor: pointer;
+  }
+
   .page-content {
     min-height: 100dvh;
     padding-top: env(safe-area-inset-top);
