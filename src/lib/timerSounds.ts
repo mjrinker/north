@@ -6,7 +6,7 @@ import { get, derived } from 'svelte/store';
 import type { Habit, TimerSounds } from '../types';
 import { timerStates, type AllTimers } from './timerStore';
 import { habitsStore } from '../stores/habits';
-import { playSound, installAudioUnlock, audioReady } from './sounds';
+import { playSound, stopSound, installAudioUnlock, audioReady } from './sounds';
 
 type SoundEvent = { key: keyof TimerSounds; at: number; sound: string };
 
@@ -56,7 +56,8 @@ export function initTimerSounds(): void {
     let anyRunning = false;
     for (const [id, t] of Object.entries(timers)) {
       if (!t.running || t.paused || !t.startedAt) {
-        last.delete(id);
+        // Paused: whatever this timer was playing stops with it.
+        if (last.delete(id)) stopSound();
         continue;
       }
       anyRunning = true;
@@ -67,9 +68,21 @@ export function initTimerSounds(): void {
       const habit = habits.find(h => h.id === id);
       if (!habit || habit.type !== 'duration') continue;
       const hits = crossed(soundEvents(habit), prev, elapsed);
-      if (hits.length) void playSound(hits[hits.length - 1].sound);
+      if (hits.length) {
+        const hit = hits[hits.length - 1];
+        // When the point was actually reached, so a sound that can't start
+        // promptly (app in the background) is dropped instead of played late.
+        const dueAt = t.startedAt + (hit.at - t.pausedElapsed) * 1000;
+        void playSound(hit.sound, { dueAt });
+      }
     }
-    for (const id of [...last.keys()]) if (!timers[id]) last.delete(id);
+    // Stopped or reset: cut off its sound too.
+    for (const id of [...last.keys()]) {
+      if (!timers[id]) {
+        last.delete(id);
+        stopSound();
+      }
+    }
     if (!anyRunning && interval) {
       clearInterval(interval);
       interval = null;

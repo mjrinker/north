@@ -273,12 +273,26 @@ async function customBuffer(c: AudioContext, id: string): Promise<AudioBuffer | 
 
 let current: { stop: () => void } | null = null;
 
+// A sound that couldn't start within this long after it was due (the app
+// was in the background, audio was still locked) is dropped rather than
+// played late, e.g. the moment the app is reopened to stop the timer.
+const MAX_LATE_MS = 1500;
+
+// Cuts off the timer sound that's playing, if any (the timer was paused,
+// stopped or reset).
+export function stopSound(): void {
+  current?.stop();
+  current = null;
+}
+
 // Plays a sound by id, cutting off whatever timer sound is still playing.
-export async function playSound(id: string | undefined | null): Promise<void> {
+export async function playSound(id: string | undefined | null, opts: { dueAt?: number } = {}): Promise<void> {
   if (!id) return;
   const c = audio();
   if (!c) return;
-  await wake(c);
+  const dueAt = opts.dueAt ?? Date.now();
+  await Promise.race([wake(c), new Promise(r => setTimeout(r, MAX_LATE_MS))]);
+  if (c.state !== 'running' || Date.now() - dueAt > MAX_LATE_MS) return;
   current?.stop();
 
   const out = c.createGain();
