@@ -29,17 +29,23 @@ let ctx: AudioContext | null = null;
 // play until one happens; the app shows a "turn on sounds" button meanwhile.
 export const audioReady = writable(false);
 
+function createContext(): AudioContext | null {
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) return null;
+  const c = new AC();
+  c.addEventListener('statechange', () => {
+    if (c === ctx) audioReady.set(c.state === 'running');
+  });
+  audioReady.set(c.state === 'running');
+  return c;
+}
+
+// The current context, if a tap has created one. Never created outside a
+// tap: on iOS a context made without one (e.g. when a Shortcut opens the
+// app, possibly before it's even in front) can stay silent for good, even
+// after a later tap resumes it.
 function audio(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  if (!ctx || ctx.state === 'closed') {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    const c = ctx;
-    c.addEventListener('statechange', () => audioReady.set(c.state === 'running'));
-    audioReady.set(c.state === 'running');
-  }
-  return ctx;
+  return typeof window === 'undefined' ? null : ctx;
 }
 
 // Not running covers 'suspended' (never unlocked) and Safari's 'interrupted'
@@ -48,15 +54,21 @@ async function wake(c: AudioContext): Promise<void> {
   if (c.state !== 'running') await c.resume().catch(() => {});
 }
 
-// Browsers only allow audio after a user gesture. Unlock on every tap until
-// it's running, so a sound can play later from a timer, with no tap of its own.
+// Browsers only allow audio after a user gesture. On every tap until sound
+// is running, start a fresh context inside the tap (always allowed, unlike
+// reviving one that was created or interrupted outside it), so sounds can
+// play later from a timer with no tap of their own.
 let unlockInstalled = false;
 export function installAudioUnlock(): void {
   if (unlockInstalled || typeof window === 'undefined') return;
   unlockInstalled = true;
   const unlock = () => {
-    const c = audio();
-    if (!c || c.state === 'running') return;
+    if (ctx?.state === 'running') return;
+    const old = ctx;
+    ctx = createContext();
+    if (old) void old.close().catch(() => {});
+    const c = ctx;
+    if (!c) return;
     void wake(c);
     // iOS also wants a sound actually started inside the gesture.
     const buf = c.createBuffer(1, 1, 22050);
@@ -69,14 +81,10 @@ export function installAudioUnlock(): void {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
   }
   // Coming back to the app: Safari leaves the audio 'interrupted'. Resuming
-  // without a tap works when the page was unlocked before; otherwise the
-  // next tap does it.
+  // without a tap often works; otherwise the next tap starts a fresh one.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && ctx) void wake(ctx);
   });
-  // Create the context now, so audioReady reflects whether sound is allowed.
-  const c = audio();
-  if (c) void wake(c);
 }
 
 // ---- Synthesis helpers ----
@@ -241,9 +249,8 @@ export async function listCustomSounds(): Promise<{ id: string; name: string }[]
 
 export async function addCustomSound(file: File): Promise<{ id: string; name: string }> {
   if (file.size > MAX_CUSTOM_SOUND_BYTES) throw new Error('That file is over 3 MB. Pick a shorter clip.');
-  const c = audio();
-  // Check it decodes before keeping it.
-  if (c) await c.decodeAudioData(await file.arrayBuffer());
+  // Check it decodes before keeping it (an offline context needs no tap).
+  await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
   const sound: CustomSound = {
     id: 'custom:' + crypto.randomUUID(),
     name: file.name.replace(/\.[^.]+$/, '') || 'Custom sound',
