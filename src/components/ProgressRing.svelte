@@ -195,15 +195,17 @@
 		display: block;
 		overflow: visible;
 	}
+	/* Track and fill are as wide as the handle (r 1.4 + 0.3 of its outline,
+	   each side), with square ends. */
 	.ring-track {
 		fill: none;
 		stroke: color-mix(in srgb, var(--habit, var(--accent)) 14%, transparent);
-		stroke-width: 1.8;
+		stroke-width: 3.4;
 	}
 	.ring-prog {
 		fill: none;
-		stroke-width: 1.8;
-		stroke-linecap: round;
+		stroke-width: 3.4;
+		stroke-linecap: butt;
 		transition: stroke-dashoffset 0.2s var(--ease);
 	}
 	.ring-prog.green {

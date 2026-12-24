@@ -529,7 +529,7 @@
 
   .ring-fill {
     stroke: var(--habit-ink);
-    stroke-linecap: round;
+    stroke-linecap: butt;
     transition: stroke-dashoffset 0.4s var(--ease);
   }
 
